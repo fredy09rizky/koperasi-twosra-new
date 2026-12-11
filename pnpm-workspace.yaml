@@ -2,8 +2,21 @@ packages:
   - 'apps/*'
   - 'packages/*'
 
-# pnpm 12 memblokir build script dependency secara default.
-# Hanya paket yang butuh binary native / postinstall yang diizinkan.
+# ---------------------------------------------------------------------------
+# Kebijakan supply-chain pnpm 12.
+# pnpm 12 menerapkan minimumReleaseAge (default 24 jam) saat memverifikasi
+# lockfile di CI: dependency yang baru terbit < 24 jam akan DITOLAK.
+# Ditulis eksplisit di sini supaya perilaku lokal sama dengan CI — jadi masalah
+# ini ketahuan sebelum push, bukan setelah GitHub Actions merah.
+#
+# Jika `pnpm install` gagal dengan ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION:
+#   1. pakai versi yang lebih lama (umumnya lebih aman), atau
+#   2. tunggu sampai versi itu berumur >= 24 jam, atau
+#   3. tambahkan paketnya ke `minimumReleaseAgeExclude` bila memang yakin.
+# ---------------------------------------------------------------------------
+minimumReleaseAge: 1440
+
+# Package yang perlu menjalankan build script (diblokir default oleh pnpm 12).
 allowBuilds:
   esbuild: true
   workerd: true
