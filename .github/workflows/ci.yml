@@ -20,13 +20,14 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 12
+        # Jangan set `with.version`: action membaca `packageManager` di package.json.
+        # Menulis keduanya membuat action gagal ("Multiple versions of pnpm specified").
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # packageManager memakai pnpm 12 yang butuh Node >= 22.12.
+          node-version: 22.12.0
           cache: pnpm
 
       - name: Install dependencies
