@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 12 memblokir build script dependency secara default.
+# Hanya paket yang butuh binary native / postinstall yang diizinkan.
+allowBuilds:
+  esbuild: true
+  workerd: true
+  '@tailwindcss/oxide': true
+  # core-js hanya menjalankan skrip pesan donasi; tidak perlu dieksekusi.
+  core-js: false

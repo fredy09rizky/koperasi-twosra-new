@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+!.dev.vars.example
+
+# Reference material (bukan bagian dari repo baru)
+source-project/
+refs/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# Test / audit artifacts
+coverage/
+ui-before/
+ui-after/
+ui-report/
+.auth/
+*.local
+
+# Laporan audit internal (mengacu ke source-project yang tidak ikut di-push)
+docs/audit/

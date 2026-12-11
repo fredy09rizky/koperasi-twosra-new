@@ -1,0 +1,43 @@
+{
+  "name": "koperasi-twosra",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sistem pemesanan & pembayaran manual Koperasi TWOSRA (Cloudflare Workers + React)",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "pnpm run build:web",
+    "build:web": "pnpm --filter @koperasi/web build",
+    "dev": "pnpm run build:web && wrangler dev",
+    "dev:api": "wrangler dev",
+    "dev:web": "pnpm --filter @koperasi/web dev",
+    "deploy": "pnpm run build && wrangler deploy",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "test:qris": "pnpm --filter @koperasi/qris test",
+    "test:api": "pnpm --filter @koperasi/api test",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:migrate:local": "wrangler d1 execute koperasi_db --local --file=migrations/0001_init.sql",
+    "db:seed:local": "wrangler d1 execute koperasi_db --local --file=migrations/0002_seed_dev.sql",
+    "db:migrate:remote": "wrangler d1 execute koperasi_db --remote --file=migrations/0001_init.sql",
+    "db:reset:local": "pnpm run db:migrate:local && pnpm run db:seed:local",
+    "admin:create": "node scripts/create-admin.mjs",
+    "smoke:e2e": "node scripts/e2e-smoke.mjs",
+    "cf-typegen": "wrangler types apps/api/src/worker-configuration.d.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "wrangler": "^4.173.1"
+  }
+}

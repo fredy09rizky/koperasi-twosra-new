@@ -1,0 +1,202 @@
+/**
+ * Token desain Koperasi TWOSRA v2 — sumber tunggal untuk warna, radius, tipe, bayangan.
+ * Semua komponen hanya memakai token semantik di bawah, sehingga mengganti tema
+ * (termasuk mode gelap) cukup mengubah satu file ini.
+ *
+ * Arah desain: "buku kas koperasi modern" — kanvas kertas hangat, hijau daun sebagai
+ * primary, lime hangat sebagai highlight, kartu outlined tanpa bayangan.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---- Brand ---- */
+  --color-primary: #2e6b3a;
+  --color-primary-hover: #245630;
+  --color-primary-soft: #e8f2e4;
+  --color-primary-text: #245630; /* aksen sebagai teks di atas surface (kontras >= 4.5:1) */
+  --color-on-primary: #ffffff;
+  --color-ink: #15180f;
+  --color-on-ink: #ffffff;
+  --color-highlight: #c6f26b;
+  --color-highlight-text: #163300;
+
+  /* ---- Netral (kanvas kertas) ---- */
+  --color-bg: #fbfaf4;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f2f1e9;
+  --color-border: #e4e3d8;
+  --color-border-strong: #cfcec0;
+  --color-text: #15180f;
+  --color-text-muted: #5d6355;
+  --color-text-subtle: #6f7565;
+
+  /* ---- Semantik status ---- */
+  --color-success: #1b7a4b;
+  --color-success-soft: #e7f4ec;
+  --color-warning: #a96a00;
+  --color-warning-soft: #fbf0d6;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbeae8;
+  --color-info: #2e6b9e;
+  --color-info-soft: #e7f1f8;
+
+  /* ---- Tipografi ---- */
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 38px;
+
+  --leading-tight: 1.15;
+  --leading-normal: 1.55;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---- Spasi (skala 4/8) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ---- Bentuk & elevasi ---- */
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-sheet: 20px;
+  --radius-sm: 6px;
+  --radius-full: 9999px;
+  --shadow-overlay: 0 12px 32px rgb(21 24 15 / 0.14);
+  --shadow-sm: 0 1px 2px rgb(21 24 15 / 0.06);
+
+  /* ---- Layout ---- */
+  --container-page: 1200px;
+  --container-form: 640px;
+  --container-reading: 680px;
+  --control-height: 40px;
+  --control-height-sm: 32px;
+  --control-height-lg: 48px;
+  --gutter: 16px;
+
+  /* ---- Grafik (dipisah dari aksen UI) ---- */
+  --chart-1: #2e6b3a;
+  --chart-2: #a96a00;
+  --chart-3: #2e6b9e;
+  --chart-4: #6b7d5a;
+  --chart-muted: #dcdbcf;
+
+  /* ---- Gerak & lapisan ---- */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration: 160ms;
+  --z-sticky: 1100;
+  --z-overlay: 1200;
+  --z-modal: 1300;
+  --z-toast: 1400;
+
+  --ring: 0 0 0 3px rgb(46 107 58 / 0.3);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-primary: #7fc98d;
+  --color-primary-hover: #9ad9a5;
+  --color-primary-soft: #1c2b1f;
+  --color-primary-text: #a5e0af;
+  --color-on-primary: #0f120e;
+  --color-ink: #ecede5;
+  --color-on-ink: #10120e;
+  --color-highlight: #c6f26b;
+  --color-highlight-text: #163300;
+
+  --color-bg: #0f120e;
+  --color-surface: #171a14;
+  --color-surface-muted: #1f231b;
+  --color-border: #2c3127;
+  --color-border-strong: #3c4234;
+  --color-text: #ecede5;
+  --color-text-muted: #a6ab9c;
+  --color-text-subtle: #868d7e;
+
+  --color-success: #5cc98d;
+  --color-success-soft: rgb(92 201 141 / 0.16);
+  --color-warning: #e0ab52;
+  --color-warning-soft: rgb(224 171 82 / 0.16);
+  --color-danger: #f08d85;
+  --color-danger-soft: rgb(240 141 133 / 0.16);
+  --color-info: #7fb6dd;
+  --color-info-soft: rgb(127 182 221 / 0.16);
+
+  --chart-1: #7fc98d;
+  --chart-2: #e0ab52;
+  --chart-3: #7fb6dd;
+  --chart-4: #a9b79b;
+  --chart-muted: #333a2c;
+
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --ring: 0 0 0 3px rgb(127 201 141 / 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --color-primary: #7fc98d;
+    --color-primary-hover: #9ad9a5;
+    --color-primary-soft: #1c2b1f;
+    --color-primary-text: #a5e0af;
+    --color-on-primary: #0f120e;
+    --color-ink: #ecede5;
+    --color-on-ink: #10120e;
+
+    --color-bg: #0f120e;
+    --color-surface: #171a14;
+    --color-surface-muted: #1f231b;
+    --color-border: #2c3127;
+    --color-border-strong: #3c4234;
+    --color-text: #ecede5;
+    --color-text-muted: #a6ab9c;
+    --color-text-subtle: #868d7e;
+
+    --color-success: #5cc98d;
+    --color-success-soft: rgb(92 201 141 / 0.16);
+    --color-warning: #e0ab52;
+    --color-warning-soft: rgb(224 171 82 / 0.16);
+    --color-danger: #f08d85;
+    --color-danger-soft: rgb(240 141 133 / 0.16);
+    --color-info: #7fb6dd;
+    --color-info-soft: rgb(127 182 221 / 0.16);
+
+    --chart-1: #7fc98d;
+    --chart-2: #e0ab52;
+    --chart-3: #7fb6dd;
+    --chart-4: #a9b79b;
+    --chart-muted: #333a2c;
+
+    --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+    --ring: 0 0 0 3px rgb(127 201 141 / 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration: 0ms;
+  }
+}

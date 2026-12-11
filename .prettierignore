@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.wrangler/
+coverage/
+pnpm-lock.yaml
+source-project/
+refs/
+docs/audit/
+apps/web/public/sounds/

@@ -1,0 +1,30 @@
+# ============================================================================
+# KOPERASI TWOSRA - contoh environment untuk development lokal
+# Salin file ini menjadi `.dev.vars` (jangan pernah commit `.dev.vars`).
+#
+#   Copy-Item .dev.vars.example .dev.vars
+#
+# `.dev.vars` dibaca otomatis oleh `wrangler dev`.
+# ============================================================================
+
+# development | production
+ENVIRONMENT=development
+APP_NAME=Koperasi TWOSRA
+
+# Secret JWT untuk cookie sesi admin. WAJIB minimal 32 karakter.
+# Buat nilai acak: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+JWT_SECRET=ganti-dengan-secret-acak-minimal-32-karakter-untuk-development
+
+# Key internal untuk caller server-to-server (webhook/cron) yang tidak punya Origin.
+# Opsional di development, wajib di production bila ada pemanggil non-browser.
+INTERNAL_WEBHOOK_KEY=
+
+# Telegram (opsional untuk development; kosongkan bila tidak ingin notifikasi)
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+TELEGRAM_TOPIC_ORDER=
+TELEGRAM_TOPIC_SECURITY=
+TELEGRAM_TOPIC_ADMIN=
+
+# Domain sumber gambar eksternal yang boleh dioptimasi server
+IMAGE_ALLOWED_DOMAINS=images.pexels.com,i.ibb.co,images.unsplash.com

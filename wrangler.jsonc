@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "koperasi-twosra",
+  "main": "apps/api/src/index.ts",
+  // compatibility_date = tanggal rilis runtime Cloudflare Workers terbaru yang SUDAH didukung
+  // oleh wrangler yang terpasang. Catatan: wrangler menolak tanggal yang masih di masa depan
+  // relatif terhadap UTC, jadi nilai ini dipatok ke hari terakhir yang valid saat repo dibuat
+  // (2026-12-11 UTC). Naikkan ke tanggal deploy kamu bila sudah lewat, dan jangan pernah mundur.
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./apps/web/dist",
+    "binding": "ASSETS",
+    // Semua path yang bukan /api/* dan tidak cocok dengan file statis dilayani index.html (SPA).
+    "not_found_handling": "single-page-application",
+    // /api/* harus selalu masuk ke Worker, bukan ke aset statis.
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    // Setiap 10 menit: kedaluwarsakan pesanan yang belum dibayar dan lepas reservasi stok.
+    "crons": ["*/10 * * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "koperasi_db",
+      // Ganti dengan database_id asli dari `wrangler d1 create koperasi_db`.
+      // Nilai placeholder tetap bisa dipakai untuk development lokal (--local).
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "koperasi-media",
+      // Untuk local dev, R2 disimulasikan otomatis oleh wrangler.
+      "preview_bucket_name": "koperasi-media-preview"
+    }
+  ],
+  "vars": {
+    // ENVIRONMENT sengaja TIDAK ditaruh di sini: nilainya berbeda antara lokal (.dev.vars)
+    // dan production (secret), dan menaruhnya di vars berisiko ikut ter-deploy sebagai
+    // "development". Set lewat `.dev.vars` untuk lokal dan `wrangler secret put ENVIRONMENT`
+    // untuk production.
+    "APP_NAME": "Koperasi TWOSRA"
+  }
+}
