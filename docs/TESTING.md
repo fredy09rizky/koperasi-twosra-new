@@ -16,6 +16,13 @@ pnpm format:check      # Prettier
 pnpm build             # build frontend (tsc + vite build)
 ```
 
+Proyek ini **tidak memakai CI otomatis**. Semua pengecekan di atas dijalankan manual
+sebelum commit/push dan sekali lagi sebelum `pnpm deploy`. Alasannya: repo dikelola satu tim
+kecil, dan pengecekan lokal (ditambah smoke test E2E) sudah menangkap masalah yang sama tanpa
+menambah waktu tunggu di setiap push. Kalau suatu saat butuh otomatisasi, kontraknya jelas:
+`pnpm typecheck && pnpm test && pnpm lint && pnpm build` harus lulus di lingkungan bersih
+dengan `pnpm install --frozen-lockfile`.
+
 Menjalankan sebagian:
 
 ```bash

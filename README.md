@@ -1,7 +1,5 @@
 # Koperasi TWOSRA — Sistem Pemesanan & Pembayaran Manual
 
-[![CI](https://github.com/fredy09rizky/koperasi-twosra-new/actions/workflows/ci.yml/badge.svg)](https://github.com/fredy09rizky/koperasi-twosra-new/actions/workflows/ci.yml)
-
 ## Metadata
 
 - Last updated: 2026-12-12

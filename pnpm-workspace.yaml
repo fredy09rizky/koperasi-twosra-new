@@ -4,10 +4,10 @@ packages:
 
 # ---------------------------------------------------------------------------
 # Kebijakan supply-chain pnpm 12.
-# pnpm 12 menerapkan minimumReleaseAge (default 24 jam) saat memverifikasi
-# lockfile di CI: dependency yang baru terbit < 24 jam akan DITOLAK.
-# Ditulis eksplisit di sini supaya perilaku lokal sama dengan CI — jadi masalah
-# ini ketahuan sebelum push, bukan setelah GitHub Actions merah.
+# pnpm 12 menerapkan minimumReleaseAge (default 24 jam): dependency yang baru
+# terbit kurang dari 24 jam akan DITOLAK saat lockfile diverifikasi.
+# Ditulis eksplisit di sini supaya perilaku `pnpm install` selalu sama di semua
+# mesin, bukan berbeda antara lokal dan server.
 #
 # Jika `pnpm install` gagal dengan ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION:
 #   1. pakai versi yang lebih lama (umumnya lebih aman), atau
