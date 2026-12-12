@@ -94,10 +94,13 @@ Aturan jadwal pengambilan:
 `POST /api/orders/:token/proof` (multipart, field `proof`):
 
 - format `jpeg/png/webp`, maksimal **3 MB**, diverifikasi dengan MIME **dan** magic bytes;
+- unggahan **wajib** `multipart/form-data` (field `proof`); bila `Content-Length` melebihi
+  `3 MB + margin multipart 512 KB`, ditolak `413` sebelum body diparse;
 - maksimal **5 kali unggahan** per pesanan (termasuk unggah ulang setelah ditolak);
 - hash SHA-256 disimpan; bila hash sama dengan pesanan lain, dicatat sebagai sinyal keamanan
   (tidak otomatis ditolak, karena screenshot sah bisa mirip);
-- status berubah `MENUNGGU_PEMBAYARAN`/`DITOLAK` → `MENUNGGU_VERIFIKASI`;
+- status berubah `MENUNGGU_PEMBAYARAN`/`DITOLAK` → `MENUNGGU_VERIFIKASI`; bila sudah lewat
+  `expires_at`, pesanan menjadi `KEDALUWARSA` + stok dilepas dan respons `409 ORDER_EXPIRED`;
 - **masa berlaku diperpanjang otomatis menjadi 24 jam** dan reservasi stok ikut diperpanjang,
   supaya stok tidak lepas hanya karena admin belum sempat mengecek.
 
@@ -112,7 +115,8 @@ Aturan jadwal pengambilan:
 ## 5. Alur Admin
 
 1. **Login** dengan cookie HttpOnly; sesi berlaku 1 jam; login baru menendang sesi lama.
-2. **Antrean verifikasi**: daftar `MENUNGGU_VERIFIKASI` diurutkan dari yang paling lama menunggu.
+2. **Antrean verifikasi**: server mengurutkan daftar `MENUNGGU_VERIFIKASI` dari yang
+   paling lama menunggu (`ORDER BY created_at ASC`); status lain tetap terbaru dulu.
 3. **Periksa bukti**: lihat foto, cocokkan nominal yang masuk dengan `total_amount`.
    - Nominal sama → **Setujui** (`DIBAYAR`): stok fisik dipotong, reservasi menjadi `CONSUMED`.
    - Nominal beda → sistem menolak menyimpan kecuali admin sengaja menandai _override mismatch_;
@@ -134,9 +138,15 @@ mutasi rekening/QRIS.
 1. `subtotal` dihitung server.
 2. Pilih `unique_code` acak 1–99 sehingga `subtotal + unique_code` **belum dipakai** pesanan aktif lain.
 3. `CREATE UNIQUE INDEX ... ON orders(total_amount) WHERE status IN ('MENUNGGU_PEMBAYARAN','MENUNGGU_VERIFIKASI')`
-   memastikan tidak ada dua pesanan aktif dengan total sama, bahkan saat dua orang checkout bersamaan.
+   memastikan tidak ada dua pesanan berstatus `MENUNGGU_*` dengan total sama, bahkan saat dua orang
+   checkout bersamaan; status `DITOLAK` dijaga query aplikasi (lihat poin 5).
 4. Jika insert bentrok, backend mengulang maksimal 10 kali dengan kode berbeda.
-5. Setelah pesanan `DIBAYAR`/`KEDALUWARSA`/`DIBATALKAN`/`DITOLAK` berakhir, nominalnya bebas dipakai lagi.
+5. Nominal `DITOLAK` **tetap dihitung** sebagai pesanan aktif saat alokasi kode unik sampai
+   `expires_at` (stok juga masih ditahan). Jaminannya berlapis: query aplikasi menghitung
+   `MENUNGGU_PEMBAYARAN` + `MENUNGGU_VERIFIKASI` + `DITOLAK`, sedangkan partial unique index
+   hanya berlaku untuk dua status pertama. Perluasan index ke `DITOLAK` menunggu keputusan dan
+   migration `0003`. Nominal benar-benar bebas setelah `DIBAYAR`/`KEDALUWARSA`/`DIBATALKAN`,
+   atau setelah `DITOLAK` berubah menjadi `KEDALUWARSA`.
 
 ## 7. Model Reservasi Stok
 
@@ -152,6 +162,9 @@ unit yang sama (SQLite/D1 menulis secara serial).
 
 Reservasi dilepas bila: siswa membatalkan, lewat `expires_at`, atau cron menemukan reservasi
 kedaluwarsa. Reservasi dikonsumsi saat approve.
+
+Perpanjangan reservasi setelah bukti diunggah dijalankan dalam **satu batch** dengan update
+`orders.expires_at`, sehingga stok tidak bisa lepas di antara dua tulisan.
 
 ## 8. State Machine Pesanan
 
@@ -193,7 +206,8 @@ Catatan: pesanan `DIBAYAR` **tidak pernah** kedaluwarsa. Yang kedaluwarsa hanya 
 
 ## 11. Keamanan & Anti-Tampering
 
-- Harga dan total selalu dihitung ulang dari database. Perbedaan total browser vs server → ditolak.
+- Harga dan total selalu dihitung ulang dari database. Field asing dari browser (mis. `total`)
+  ditolak `422 VALIDATION_ERROR` karena `createOrderSchema` bersifat **strict**.
 - Bukti bayar hanya bisa diakses lewat token pesanan atau sesi admin; prefix R2 `proofs/` tidak publik.
 - Semua request mutating melewati cek `Origin`/`Referer` (CSRF).
 - Rate limit per IP pada login, buat pesanan, dan unggah bukti.
@@ -203,22 +217,22 @@ Catatan: pesanan `DIBAYAR` **tidak pernah** kedaluwarsa. Yang kedaluwarsa hanya 
 
 ## 12. Notifikasi Telegram (opsional)
 
-| Event                                            | Topic    |
-| ------------------------------------------------ | -------- |
-| Pesanan baru, bukti diunggah, approve/reject     | Order    |
-| Rate limit, bukti duplikat, login gagal berulang | Security |
-| Login sukses, ganti password, ubah pengaturan    | Admin    |
+| Event                                         | Topic    |
+| --------------------------------------------- | -------- |
+| Pesanan baru, bukti diunggah, approve/reject  | Order    |
+| Bukti duplikat, login gagal (per percobaan)   | Security |
+| Login sukses, ganti password, ubah pengaturan | Admin    |
 
 Semua notifikasi bersifat _best effort_: dikirim lewat `waitUntil`, error ditelan dan hanya dicatat
 di log.
 
 ## 13. Refund & Pembatalan
 
-- Sistem **tidak** memiliki refund otomatis. Refund dilakukan manual oleh pengurus di luar sistem.
+- Sistem **tidak** memiliki refund otomatis. Refund dilakukan manual oleh pengurus di luar sistem
+  (mis. transfer balik), dan jejaknya dicatat manual di buku kas koperasi.
 - Pembatalan oleh siswa hanya boleh sebelum ada bukti bayar.
-- Pesanan yang sudah `DIBAYAR` tidak bisa dibatalkan dari UI. Bila perlu dikembalikan, catat di
-  luar sistem lalu gunakan tombol tolak? **Tidak** — pesanan lunas tidak bisa ditolak. Refund penuh
-  adalah keputusan pengurus; jejaknya dicatat manual.
+- Pesanan yang sudah `DIBAYAR` tidak bisa dibatalkan maupun ditolak dari UI. Bila uang harus
+  dikembalikan, itu keputusan pengurus di luar sistem; status pesanan tetap `DIBAYAR`.
 
 ## 14. Cara Membaca Dokumen Ini
 

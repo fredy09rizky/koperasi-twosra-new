@@ -34,7 +34,7 @@
   /* ---- Semantik status ---- */
   --color-success: #1b7a4b;
   --color-success-soft: #e7f4ec;
-  --color-warning: #a96a00;
+  --color-warning: #8f5a00; /* kontras >= 4.5:1 di atas warning-soft */
   --color-warning-soft: #fbf0d6;
   --color-danger: #b3261e;
   --color-danger-soft: #fbeae8;

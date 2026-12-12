@@ -92,6 +92,8 @@ export const createOrderSchema = z
 			.min(1, 'Keranjang belanja kosong')
 			.max(LIMITS.MAX_DISTINCT_ITEMS, `Maksimal ${LIMITS.MAX_DISTINCT_ITEMS} jenis barang per pesanan`)
 	})
+	// Field asing (mis. `total` kiriman browser) ditolak, bukan diabaikan.
+	.strict()
 	.superRefine((value, ctx) => {
 		const seen = new Set<string>();
 		value.items.forEach((item, index) => {
@@ -186,7 +188,7 @@ export const approvePaymentSchema = z.object({
 	 * (mis. siswa kurang transfer sedikit). Tanpa flag ini, backend menolak dengan
 	 * AMOUNT_MISMATCH agar admin sadar ada selisih.
 	 */
-	override_mismatch: z.coerce.boolean().optional()
+	override_mismatch: z.boolean().optional()
 });
 
 export const rejectPaymentSchema = z.object({

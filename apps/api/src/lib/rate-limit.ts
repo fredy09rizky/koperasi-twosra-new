@@ -50,6 +50,7 @@ export async function enforceRateLimit(
 ): Promise<Response | null> {
 	const decision = await consumeRateLimit(c.env.DB, namespace, getClientIp(c));
 	if (decision.allowed) return null;
+	c.header('Retry-After', String(decision.retryAfterSeconds));
 	return fail(c, 429, 'RATE_LIMITED', 'Terlalu banyak permintaan. Silakan coba lagi nanti.', undefined, {
 		retry_after_seconds: decision.retryAfterSeconds
 	});

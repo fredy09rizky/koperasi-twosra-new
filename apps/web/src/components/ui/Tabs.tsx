@@ -5,23 +5,27 @@ import { cn } from '../../lib/cn';
 export type TabItem = { id: string; label: string; count?: number };
 
 /**
- * Filter/chip tabs dengan pola keyboard WAI-ARIA (Arrow, Home, End) dan roving tabindex.
- * Baris bisa di-scroll horizontal di HP tanpa memotong chip aktif.
+ * Chip baris yang bisa di-scroll horizontal di HP tanpa memotong chip aktif.
+ * Dua varian: `tabs` (role tablist + Arrow/Home/End + roving tabindex, dipakai bersama
+ * tabpanel) dan `filter` (role group + aria-pressed, untuk filter tanpa panel).
  */
 export function Tabs({
 	items,
 	value,
 	onChange,
 	ariaLabel,
-	className
+	className,
+	variant = 'tabs'
 }: {
 	items: readonly TabItem[];
 	value: string;
 	onChange: (id: string) => void;
 	ariaLabel: string;
 	className?: string;
+	variant?: 'tabs' | 'filter';
 }) {
 	const refs = useRef(new Map<string, HTMLButtonElement | null>());
+	const isFilter = variant === 'filter';
 
 	const focusTab = (id: string) => {
 		const button = refs.current.get(id);
@@ -46,9 +50,9 @@ export function Tabs({
 
 	return (
 		<div
-			role="tablist"
+			role={isFilter ? 'group' : 'tablist'}
 			aria-label={ariaLabel}
-			onKeyDown={handleKeyDown}
+			onKeyDown={isFilter ? undefined : handleKeyDown}
 			className={cn(
 				'no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0',
 				className
@@ -63,11 +67,12 @@ export function Tabs({
 							refs.current.set(item.id, node);
 						}}
 						type="button"
-						role="tab"
-						id={`tab-${item.id}`}
-						aria-selected={selected}
-						tabIndex={selected ? 0 : -1}
-						aria-controls={`panel-${item.id}`}
+						role={isFilter ? undefined : 'tab'}
+						id={isFilter ? undefined : `tab-${item.id}`}
+						aria-selected={isFilter ? undefined : selected}
+						aria-pressed={isFilter ? selected : undefined}
+						tabIndex={isFilter ? undefined : selected ? 0 : -1}
+						aria-controls={isFilter ? undefined : `panel-${item.id}`}
 						onClick={() => onChange(item.id)}
 						className={cn(
 							'inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors duration-150',

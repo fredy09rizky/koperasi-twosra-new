@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../types';
+import { timingSafeEqualText } from '../lib/crypto';
 import { fail } from '../lib/http';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -28,7 +29,7 @@ export function csrfMiddleware(): MiddlewareHandler<AppEnv> {
 
 		const internalKey = String(c.env.INTERNAL_WEBHOOK_KEY ?? '').trim();
 		const providedKey = String(c.req.header('x-internal-key') ?? '').trim();
-		if (internalKey.length > 0 && providedKey === internalKey) {
+		if (internalKey.length > 0 && timingSafeEqualText(providedKey, internalKey)) {
 			await next();
 			return;
 		}

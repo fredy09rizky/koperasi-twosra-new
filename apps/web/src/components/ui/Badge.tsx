@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import type { StatusTone } from '@koperasi/shared';
 import { cn } from '../../lib/cn';
 
 export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'highlight';
@@ -40,8 +39,4 @@ export function Badge({
 			<span className="truncate">{children}</span>
 		</span>
 	);
-}
-
-export function statusToneToBadge(tone: StatusTone): BadgeTone {
-	return tone;
 }

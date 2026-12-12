@@ -16,9 +16,10 @@ React 19. Pembayaran memakai **QRIS dinamis** buatan sendiri + **verifikasi manu
 
 ```
 packages/shared     status, batas nilai, skema zod, tipe DTO, format Rupiah/WIB  (dipakai semua)
-packages/qris       string QRIS statis -> dinamis + render SVG QR
+packages/qris       string QRIS statis -> dinamis + render SVG QR (parser, validator, converter, qr)
 apps/api            Hono 5 di Workers: routes -> services -> db, cron cleanup, Telegram
 apps/web            React 19: pages/student (katalog..status), pages/admin (dashboard..pengaturan)
+apps/web/public     _headers: CSP & header keamanan dokumen HTML/aset statis
 migrations/         skema D1: orders, order_items, stock_reservations, payment_reviews, ...
 ```
 
@@ -35,22 +36,22 @@ Alur paling penting: **checkout → QRIS dinamis → unggah bukti → admin appr
 
 ## 4. File yang Paling Sering Disentuh
 
-| Butuh mengubah        | Mulai dari                                              |
-| --------------------- | ------------------------------------------------------- |
-| endpoint baru         | `apps/api/src/routes/*.ts` + `docs/API.md`              |
-| aturan validasi/batas | `packages/shared/src/schemas.ts` + `domain.ts`          |
-| alur checkout         | `apps/api/src/services/order-create.ts`                 |
-| alur verifikasi admin | `apps/api/src/services/admin-orders.ts`                 |
-| QRIS                  | `packages/qris/src/convert.ts`, `validator.ts`, `qr.ts` |
-| tampilan siswa        | `apps/web/src/pages/student/*`                          |
-| tampilan admin        | `apps/web/src/pages/admin/*`                            |
-| token desain          | `apps/web/src/styles/tokens.css` + `DESIGN.md`          |
+| Butuh mengubah        | Mulai dari                                                             |
+| --------------------- | ---------------------------------------------------------------------- |
+| endpoint baru         | `apps/api/src/routes/*.ts` + `docs/API.md`                             |
+| aturan validasi/batas | `packages/shared/src/schemas.ts` + `domain.ts`                         |
+| alur checkout         | `apps/api/src/services/order-create.ts`                                |
+| alur verifikasi admin | `apps/api/src/services/admin-orders.ts`                                |
+| QRIS                  | `packages/qris/src/converter.ts`, `parser.ts`, `validator.ts`, `qr.ts` |
+| tampilan siswa        | `apps/web/src/pages/student/*`                                         |
+| tampilan admin        | `apps/web/src/pages/admin/*`                                           |
+| token desain          | `apps/web/src/styles/tokens.css` + `DESIGN.md`                         |
 
 ## 5. Perintah Minimum
 
 ```bash
 pnpm install
-pnpm typecheck && pnpm test && pnpm build
+pnpm typecheck && pnpm test && pnpm lint && pnpm format:check && pnpm build
 pnpm dev                       # butuh .dev.vars + database lokal
 pnpm db:migrate:local && pnpm db:seed:local
 ```
@@ -68,4 +69,8 @@ pnpm db:migrate:local && pnpm db:seed:local
 - jangan menambahkan gateway pembayaran;
 - jangan membuat bukti bayar dapat diakses publik;
 - jangan menghapus CSRF, rate limit, magic-byte check, atau session check;
-- jalankan `pnpm typecheck && pnpm test && pnpm build` sebelum menyatakan selesai.
+- jangan menghapus/melonggarkan `apps/web/public/_headers` (CSP & header dokumen HTML);
+- jangan memberi cache publik pada respons `/api/*` berisi data pesanan (`no-store` sudah dipasang);
+- jangan melonggarkan `createOrderSchema` (strict) atau mengaktifkan retry otomatis pada mutasi;
+- jalankan `pnpm typecheck && pnpm test && pnpm lint && pnpm format:check && pnpm build` sebelum
+  menyatakan selesai.

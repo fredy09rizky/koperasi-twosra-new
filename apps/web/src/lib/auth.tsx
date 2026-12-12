@@ -30,14 +30,18 @@ const SESSION_EXPIRED_MESSAGE = 'Sesi admin berakhir. Silakan masuk lagi.';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
 	const queryClient = useQueryClient();
+	const location = useLocation();
 	const [notice, setNotice] = useState<string | null>(null);
 	const [isLoggingIn, setIsLoggingIn] = useState(false);
+	// Hanya periksa sesi di area admin; halaman publik tidak perlu memicu 401.
+	const isAdminArea = location.pathname.startsWith('/admin');
 
 	const sessionQuery = useQuery({
 		queryKey: queryKeys.adminSession,
 		queryFn: api.session,
 		retry: false,
-		staleTime: 60_000
+		staleTime: 60_000,
+		enabled: isAdminArea
 	});
 
 	useEffect(() => {

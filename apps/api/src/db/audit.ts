@@ -25,6 +25,18 @@ export async function insertAuditLog(db: D1Database, input: AuditLogInput): Prom
 		.run();
 }
 
+/**
+ * Catat audit tanpa pernah menggagalkan aksi utama.
+ * Dipakai pada aksi yang datanya sudah tersimpan (login, ubah pengaturan, ganti password).
+ */
+export async function insertAuditLogSafe(db: D1Database, input: AuditLogInput): Promise<void> {
+	try {
+		await insertAuditLog(db, input);
+	} catch {
+		// Audit log bersifat pelengkap; kegagalannya cukup diabaikan.
+	}
+}
+
 /** Hapus audit log lebih tua dari jumlah hari yang ditentukan (cron). */
 export async function purgeOldAuditLogs(db: D1Database, retentionDays: number): Promise<number> {
 	const modifier = `-${retentionDays} days`;

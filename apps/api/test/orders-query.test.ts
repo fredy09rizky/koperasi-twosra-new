@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { getItemsForOrders } from '../src/db/orders';
+import { createFakeD1, makeOrderItemRow } from './test-fixtures';
+
+describe('getItemsForOrders — pemecahan query IN', () => {
+	it('memecah id > 90 menjadi beberapa query agar tidak melewati batas parameter D1', async () => {
+		const ids = Array.from(
+			{ length: 150 },
+			(_, index) => `ORD-20261212-${String(index).padStart(6, '0')}`
+		);
+		const { db, captured } = createFakeD1({ items: [makeOrderItemRow()] });
+
+		await getItemsForOrders(db, ids);
+
+		const itemQueries = captured.filter((statement) => statement.sql.includes('FROM order_items'));
+		expect(itemQueries).toHaveLength(2);
+		for (const query of itemQueries) {
+			const placeholders = query.sql.match(/\?/g) ?? [];
+			expect(placeholders.length).toBeLessThanOrEqual(90);
+		}
+		expect(itemQueries[0]?.params).toHaveLength(90);
+		expect(itemQueries[1]?.params).toHaveLength(60);
+	});
+
+	it('mengembalikan map kosong tanpa query bila tidak ada id', async () => {
+		const { db, captured } = createFakeD1();
+		const result = await getItemsForOrders(db, []);
+		expect(result.size).toBe(0);
+		expect(captured).toHaveLength(0);
+	});
+});

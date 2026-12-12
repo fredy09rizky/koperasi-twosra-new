@@ -44,8 +44,13 @@ sangat mudah tertukar.
 **Keputusan.** Tambahkan kode acak 1–99 ke subtotal, dan pasang
 `CREATE UNIQUE INDEX ... WHERE status IN ('MENUNGGU_PEMBAYARAN','MENUNGGU_VERIFIKASI')`.
 
-**Konsekuensi.** Total antar pesanan aktif dijamin berbeda bahkan saat checkout bersamaan. Biaya:
-total jadi tidak bulat (wajar untuk QRIS), dan butuh retry bila index bentrok.
+**Konsekuensi.** Total antar pesanan berstatus `MENUNGGU_*` dijamin berbeda bahkan saat checkout
+bersamaan. Biaya: total jadi tidak bulat (wajar untuk QRIS), dan butuh retry bila index bentrok.
+
+**Catatan implementasi (2026-12-12).** Predicate index hanya mencakup dua status. `DITOLAK` tetap
+menahan stok dan tetap dihitung saat alokasi kode unik lewat query aplikasi
+(`getUsedActiveTotals`), jadi jaminan nomor unik untuk `DITOLAK` bergantung pada query itu, bukan
+index. Perluasan predicate ke `DITOLAK` (migration `0003`) masih menunggu keputusan produk.
 
 ---
 
@@ -108,8 +113,9 @@ untuk manfaat kecil pada beban puluhan transaksi/hari.
 
 **Keputusan.** Tabel `rate_limit_windows` dengan `INSERT ... ON CONFLICT DO UPDATE`.
 
-**Konsekuensi.** Berlaku lintas isolate, tanpa infra tambahan. Biaya: satu write per request yang
-kena limit; tidak secepat DO di trafik sangat tinggi (tidak relevan di sini).
+**Konsekuensi.** Berlaku lintas isolate, tanpa infra tambahan. Respons `429` menyertakan header
+`Retry-After` (detik) selain `retry_after_seconds` di body. Biaya: satu write per request yang kena
+limit; tidak secepat DO di trafik sangat tinggi (tidak relevan di sini).
 
 ---
 
@@ -167,11 +173,12 @@ aset font ikut bundle (~3 file woff2) dan harus di-preload agar tidak FOUT parah
 
 **Konteks.** `@cloudflare/vitest-pool-workers` 0.23 butuh Vitest 4.x; proyek memakai 5.x.
 
-**Keputusan.** Unit test logika murni (QRIS, kode unik, crypto, CSV, magic bytes) + checklist manual
-untuk alur HTTP/D1.
+**Keputusan.** Unit test logika murni (QRIS, kode unik, crypto, CSV, magic bytes, format) + wiring
+HTTP dengan D1 palsu + checklist manual untuk D1 nyata, R2, dan browser.
 
-**Konsekuensi.** Test cepat dan stabil di CI. Biaya: regresi pada query D1/route tidak tertangkap
-otomatis; mitigasi lewat checklist `docs/TESTING.md`.
+**Konsekuensi.** Test cepat dan stabil di lokal. Saat ini **tidak ada CI** (sengaja dihapus), jadi
+gate dijalankan manual; regresi pada D1 nyata/R2/route admin penuh tidak tertangkap otomatis.
+Mitigasi lewat checklist `docs/TESTING.md` dan `pnpm smoke:e2e`.
 
 ---
 
@@ -184,3 +191,35 @@ dari UI.
 
 **Konsekuensi.** Tidak ada risiko salah refund otomatis. Biaya: jejak refund ada di luar sistem;
 catat manual di buku kas koperasi.
+
+---
+
+## D-015 — Header keamanan dokumen HTML lewat `_headers`
+
+**Konteks.** CSP dan header keamanan yang dipasang Worker hanya berlaku untuk `/api/*`; dokumen HTML
+dan aset statis dilayani Cloudflare Assets di luar jalur Hono.
+
+**Keputusan.** Tambahkan `apps/web/public/_headers` berisi CSP `default-src 'self'` (dengan
+`script-src 'self'` dan `style-src 'self' 'unsafe-inline'`), `X-Frame-Options: DENY`, HSTS,
+Referrer-Policy, Permissions-Policy, COOP, dan nosniff, plus aturan cache untuk `/assets/*`,
+`/images/*`, `/sounds/*`, dan `/`.
+
+**Konsekuensi.** Halaman SPA kini punya CSP nyata. Jangan menghapus/melonggarkannya tanpa analisis.
+Biaya: kebutuhan aset eksternal baru harus tercermin di `_headers`; `_headers` wajib ikut build
+frontend (`apps/web/public`).
+
+---
+
+## D-016 — Mutasi frontend tanpa retry otomatis + skema pesanan strict
+
+**Konteks.** Retry otomatis pada mutasi non-idempoten bisa menghasilkan pesanan/unggahan ganda saat
+respons hilang di jaringan. Sebelumnya field asing seperti `total` dari browser diabaikan skema.
+
+**Keputusan.** `queryClient` memakai `retry: false` untuk semua mutations (query biasa tetap punya
+aturan retry sendiri), dan `createOrderSchema` memakai `.strict()` sehingga field asing ditolak
+`422 VALIDATION_ERROR`; `override_mismatch` wajib boolean JSON asli (string `"false"` tidak
+di-coerce).
+
+**Konsekuensi.** Tidak ada duplikasi akibat retry dan field palsu tidak lagi lolos diam-diam. Biaya:
+klien yang mengirim field tambahan menerima `422`; perubahan kontrak harus disosialisasikan dan
+jangan dilonggarkan tanpa alasan.

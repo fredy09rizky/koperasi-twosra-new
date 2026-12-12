@@ -31,6 +31,18 @@ import { Tabs } from '../../components/ui/Tabs';
 import { Badge } from '../../components/ui/Badge';
 
 const LIMIT = LIMITS.PAGE_SIZE_DEFAULT;
+/** Batas aman jumlah halaman saat menyusun laporan PDF (100 baris per halaman). */
+const MAX_REPORT_PAGES = 50;
+
+/** Dilempar bila rentang laporan melebihi batas aman; laporan parsial tidak diunduh. */
+class ReportRangeTooLargeError extends Error {
+	readonly pages: number;
+	constructor(pages: number) {
+		super('Rentang laporan terlalu besar');
+		this.name = 'ReportRangeTooLargeError';
+		this.pages = pages;
+	}
+}
 
 const STATUS_TABS = [
 	{ id: 'ALL', label: 'Semua' },
@@ -87,16 +99,25 @@ export function OrdersPage() {
 
 	const pdfMutation = useMutation({
 		mutationFn: async () => {
-			const result = await api.adminOrders({
+			// Ambil SEMUA halaman agar total & jumlah transaksi pada PDF tidak terpotong.
+			const base = {
 				status: 'DIBAYAR',
 				from: reportRange.from,
 				to: reportRange.to,
-				page: 1,
 				limit: LIMITS.PAGE_SIZE_MAX
-			});
-			if (result.items.length === 0) return 0;
-			await downloadAdminReportPdf(result.items, reportRange);
-			return result.items.length;
+			};
+			const first = await api.adminOrders({ ...base, page: 1 });
+			if (first.total_pages > MAX_REPORT_PAGES) {
+				throw new ReportRangeTooLargeError(first.total_pages);
+			}
+			const orders: AdminOrderSummaryDto[] = [...first.items];
+			for (let page = 2; page <= first.total_pages; page += 1) {
+				const next = await api.adminOrders({ ...base, page });
+				orders.push(...next.items);
+			}
+			if (orders.length === 0) return 0;
+			await downloadAdminReportPdf(orders, reportRange);
+			return orders.length;
 		},
 		onSuccess: (count) => {
 			if (count === 0) {
@@ -106,6 +127,12 @@ export function OrdersPage() {
 			toast.success(`Laporan ${count} transaksi diunduh`);
 		},
 		onError: (error) => {
+			if (error instanceof ReportRangeTooLargeError) {
+				toast.warning(
+					`Rentang ini memuat ${error.pages.toLocaleString('id-ID')} halaman (maks. ${MAX_REPORT_PAGES}). Persempit rentang tanggal.`
+				);
+				return;
+			}
 			toast.error(error instanceof ApiError ? error.message : 'Gagal membuat laporan PDF');
 		}
 	});
@@ -160,6 +187,7 @@ export function OrdersPage() {
 				value={status}
 				onChange={changeStatus}
 				ariaLabel="Filter status pesanan"
+				variant="filter"
 			/>
 
 			<Card padding="md">

@@ -17,17 +17,19 @@ export function requestLogger(): MiddlewareHandler<AppEnv> {
 		const requestId = randomHex(8);
 		const startedAt = Date.now();
 		c.set('requestId', requestId);
-
-		await next();
-
-		const durationMs = Date.now() - startedAt;
 		c.header('x-request-id', requestId);
-		logger.info('http', {
-			requestId,
-			method: c.req.method,
-			path: sanitizeRequestPath(c.req.path),
-			status: c.res.status,
-			durationMs
-		});
+
+		try {
+			await next();
+		} finally {
+			// `finally` memastikan request logging tetap terjadi walau handler melempar error.
+			logger.info('http', {
+				requestId,
+				method: c.req.method,
+				path: sanitizeRequestPath(c.req.path),
+				status: c.res?.status ?? 500,
+				durationMs: Date.now() - startedAt
+			});
+		}
 	};
 }

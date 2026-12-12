@@ -5,7 +5,6 @@
 export const storageKeys = {
 	cart: 'koperasi_cart_v2',
 	lastOrderToken: 'koperasi_last_order_token',
-	lastPayment: 'koperasi_last_payment',
 	soundMuted: 'koperasi_sound_muted',
 	theme: 'koperasi_theme'
 } as const;

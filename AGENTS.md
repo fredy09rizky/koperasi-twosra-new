@@ -46,6 +46,12 @@ Jika dokumen saling bertentangan:
 - sesi admin tunggal; ganti password mengakhiri semua sesi.
 - CSRF aktif untuk semua request mutating; cookie admin `SameSite=Strict`.
 - unggahan divalidasi MIME **dan** magic bytes.
+- header keamanan dokumen HTML/aset statis berasal dari `apps/web/public/_headers` (CSP,
+  `X-Frame-Options: DENY`, HSTS). Jangan menghapus atau melonggarkannya tanpa analisis.
+- respons JSON `/api/*` memakai `Cache-Control: no-store`; jangan menambahkan cache publik untuk
+  endpoint berisi data pesanan.
+- `createOrderSchema` bersifat strict: field asing dari browser (mis. `total`) ditolak `422`.
+- antrean `MENUNGGU_VERIFIKASI` diurutkan tertua dulu (`ORDER BY created_at ASC`).
 - semua status, batas nilai, skema zod, dan format Rupiah/WIB berasal dari `packages/shared`.
   Jangan mendefinisikan ulang.
 
@@ -63,6 +69,8 @@ Jika dokumen saling bertentangan:
 | QRIS dinamis                  | `packages/qris/src/*`                                                                           |
 | Statistik & ekspor            | `apps/api/src/services/stats.ts`, `csv.ts`, `routes/admin.ts`                                   |
 | Cleanup & cron                | `apps/api/src/services/cleanup.ts`, `apps/api/src/index.ts`                                     |
+| Rate limit & CSRF             | `apps/api/src/lib/rate-limit.ts`, `middleware/csrf.ts`, `lib/constants.ts`                      |
+| Header keamanan dokumen       | `apps/web/public/_headers` (aset statis), `apps/api/src/index.ts` (API)                         |
 | UI siswa                      | `apps/web/src/pages/student/*`, `components/layout/StudentLayout.tsx`                           |
 | UI admin                      | `apps/web/src/pages/admin/*`, `components/layout/AdminLayout.tsx`                               |
 | Sistem desain                 | `apps/web/src/styles/*`, `apps/web/src/components/ui/*`, `DESIGN.md`                            |
@@ -71,14 +79,15 @@ Jika dokumen saling bertentangan:
 
 | Perintah                                       | Fungsi                                              |
 | ---------------------------------------------- | --------------------------------------------------- |
-| `pnpm dev`                                     | build frontend + `wrangler dev` di `127.0.0.1:8787` |
+| `pnpm dev`                                     | build frontend + `wrangler dev` di `localhost:8787` |
 | `pnpm dev:api` / `pnpm dev:web`                | jalankan Worker / Vite dev terpisah                 |
 | `pnpm typecheck`                               | `tsc --noEmit` semua paket                          |
 | `pnpm test`                                    | unit test `packages/qris` + `apps/api`              |
 | `pnpm lint` / `pnpm format:check`              | kualitas kode                                       |
 | `pnpm build`                                   | build frontend ke `apps/web/dist`                   |
 | `pnpm db:migrate:local` / `pnpm db:seed:local` | siapkan D1 lokal                                    |
-| `pnpm admin:create`                            | lihat `scripts/create-admin.mjs`                    |
+| `pnpm admin:create`                            | buat akun admin (password dari prompt/stdin/env)    |
+| `pnpm smoke:e2e`                               | smoke test E2E terhadap Worker yang berjalan        |
 | `pnpm deploy`                                  | build + `wrangler deploy`                           |
 
 ## 6. Konvensi Kode
@@ -88,7 +97,8 @@ Jika dokumen saling bertentangan:
 - File fokus, maksimal ±300 baris. Kalau membesar, pecah per tanggung jawab.
 - Jangan `console.log` untuk logika bisnis; gunakan structured logger di `apps/api/src/lib/logger.ts`.
 - Frontend: tidak ada `any`, tidak ada `alert/confirm/prompt`, tidak ada CDN eksternal.
-  Satu-satunya `dangerouslySetInnerHTML` yang diizinkan adalah `qr_svg` dari server.
+  `dangerouslySetInnerHTML` hanya untuk SVG QR dari server (`qr_svg` & `preview_qr_svg`), dan
+  **wajib** melewati `sanitizeQrSvg` sebelum dipasang.
 - Semua uang & tanggal diformat lewat `@koperasi/shared`; jangan hitung sendiri.
 - Label UI dalam Bahasa Indonesia yang ringkas; jangan menambah paragraf pengantar panjang.
 
@@ -100,16 +110,20 @@ Jika dokumen saling bertentangan:
 - Jangan meng-commit `.dev.vars`, `.env`, `node_modules`, `apps/web/dist`, `.wrangler`.
 - Jangan menambahkan dependency baru tanpa alasan kuat; preferensi: paket yang sudah ada.
 - Jangan menghapus validasi keamanan (CSRF, rate limit, magic bytes, session check) saat refactor UI.
+- Jangan menghapus/melonggarkan CSP dan header di `apps/web/public/_headers`, dan jangan memberi
+  cache publik pada respons `/api/*` berisi data pesanan.
+- Jangan mengubah `RATE_LIMITS`/kunci rate limit tanpa mempertimbangkan NAT sekolah & rotasi IPv6.
 
 ## 8. Definisi Selesai
 
 Sebuah perubahan dianggap selesai bila:
 
 1. `pnpm typecheck`, `pnpm test`, `pnpm build` lulus;
-2. `pnpm lint` tidak menambah error baru;
+2. `pnpm lint` dan `pnpm format:check` tidak menambah masalah baru;
 3. perilaku sesuai `WORKFLOW.md` dan bentuk respons sesuai `docs/API.md`;
 4. tidak ada istilah `pakasir`/`gateway_` baru;
-5. dokumentasi yang terpengaruh diperbarui di commit yang sama.
+5. logika berisiko (uang, stok, transisi status, format) punya test unit;
+6. dokumentasi yang terpengaruh diperbarui di commit yang sama.
 
 ## 9. Encoding
 

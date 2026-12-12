@@ -112,7 +112,8 @@ Impor seperti ini hanya untuk laporan historis; pesanan lama tidak punya bukti b
 - Tipe & skema validasi dipakai bersama lewat `packages/shared` (tidak ada duplikasi aturan).
 - `packages/qris` adalah modul murni dengan test; bisa dipakai di CLI atau tool lain.
 - Worker lebih kecil dan lebih sederhana: satu state machine, tanpa state gateway.
-- Test backend berbasis unit test murni (tanpa miniflare), jadi cepat dan stabil di CI.
+- Test backend berbasis unit test murni (tanpa miniflare), jadi cepat dan stabil di lokal
+  (repo ini tidak memakai CI otomatis; gate dijalankan manual sebelum push/deploy).
 - File maksimal ~300 baris; tidak ada lagi `public-order-finalization.ts` 1.200 baris.
 
 ## 8. Risiko Migrasi & Mitigasi

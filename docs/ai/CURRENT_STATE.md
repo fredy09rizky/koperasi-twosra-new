@@ -18,13 +18,17 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
 | Frontend admin (dashboard, pesanan, produk, statistik, pengaturan) | aktif                          |
 | Halaman verifikasi publik                                          | aktif                          |
 | Notifikasi Telegram                                                | opsional, aktif bila env diisi |
+| Header keamanan dokumen HTML & aset statis (`_headers`)            | aktif                          |
+| Cache JSON API (`Cache-Control: no-store`)                         | aktif                          |
+| Validasi ketat `POST /api/orders` (field asing ditolak `422`)      | aktif                          |
 | Payment gateway                                                    | **dihapus permanen**           |
 
 ## 2. Keputusan Stabil
 
 - pesanan dibuat saat checkout (`MENUNGGU_PEMBAYARAN`), bukan setelah dibayar
 - total = `subtotal + unique_code` (kode acak 1–99), tanpa fee
-- index unik parsial menjaga total antar pesanan aktif tidak kembar
+- index unik parsial menjaga total antar pesanan `MENUNGGU_PEMBAYARAN`/`MENUNGGU_VERIFIKASI`
+  tidak kembar; `DITOLAK` (masih menahan stok) dijaga query aplikasi sampai `expires_at`
 - QRIS dinamis dibuat server dari string QRIS statis di `app_settings.qris_payload`
 - bukti bayar di R2 prefix `proofs/`, hanya via route ber-otorisasi
 - unggah bukti memperpanjang masa berlaku menjadi +24 jam
@@ -36,6 +40,17 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
 - rate limit berbasis D1 (tanpa Durable Object)
 - CSRF Origin/Referer check untuk semua request mutating
 - unggahan divalidasi MIME + magic bytes
+- respons JSON `/api/*` memakai `Cache-Control: no-store`; hanya `/api/files/*` dan
+  `/api/image-optimize` yang menetapkan cache publik sendiri
+- dokumen HTML & aset statis memakai header dari `apps/web/public/_headers`
+  (CSP `default-src 'self'`, `X-Frame-Options: DENY`, HSTS, Referrer-Policy, Permissions-Policy)
+- `createOrderSchema` strict: field asing (mis. `total`) ditolak `422`; `override_mismatch` wajib boolean
+- antrean `MENUNGGU_VERIFIKASI` diurutkan `created_at ASC`; status lain `DESC`
+- unggah bukti memperpanjang reservasi dalam satu batch dengan `orders.expires_at`
+- respons `429` menyertakan header `Retry-After` + `retry_after_seconds`
+- mutasi React Query (`retry: false`) untuk mencegah pesanan/unggahan ganda saat jaringan putus
+- daftar admin & ekspor CSV tetap utuh untuk > 100 pesanan (item diambil per 90 id)
+- dark mode aktif penuh (`apps/web/src/styles/tokens.css`, `apps/web/src/lib/theme.ts`, toggle layout)
 
 ## 3. Area Sensitif
 
@@ -44,20 +59,31 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
 3. `apps/api/src/services/proof.ts` — unggahan, magic bytes, R2, transisi status.
 4. `apps/api/src/middleware/auth.ts` + `services/auth.ts` — sesi tunggal admin.
 5. `apps/api/src/lib/rate-limit.ts` — fixed window lintas isolate.
-6. `packages/qris/src/convert.ts` — perhitungan CRC & penyisipan nominal.
+6. `packages/qris/src/converter.ts` — perhitungan CRC & penyisipan nominal.
 7. `apps/web/src/lib/auth.tsx` + `lib/api.ts` — penanganan 401 dan `SESSION_REPLACED`.
+8. `apps/api/src/db/orders.ts` — urutan antrean, pemecahan query `IN`, total pesanan aktif.
+9. `apps/web/public/_headers` — CSP & header keamanan dokumen/aset statis.
+10. `apps/web/src/lib/query.ts` — retry mutasi (wajib `false`) dan default cache.
 
 ## 4. Risiko / Follow-Up yang Diketahui
 
-- **Belum ada test integrasi HTTP/D1 otomatis.** Alur end-to-end diverifikasi manual
-  (`docs/TESTING.md`). Menambah `@cloudflare/vitest-pool-workers` memerlukan penurunan Vitest ke 4.x.
+- **Belum ada test integrasi D1 nyata/R2/browser.** Wiring HTTP + beberapa route sudah diuji dengan
+  D1 palsu (103 test), tetapi query D1 nyata, unggahan R2, dan alur admin penuh masih manual
+  (`docs/TESTING.md`). Menambah `@cloudflare/vitest-pool-workers` 0.23 berarti menurunkan Vitest ke 4.x.
+- **CI otomatis sengaja dihapus.** `typecheck`, `test`, `lint`, `format:check`, dan `build` dijalankan
+  manual; regresi tidak tertangkap sebelum push/deploy. Keputusan menambah CI minimal masih ditunda.
+- **Rate limit per-IP belum mempertimbangkan NAT sekolah** (banyak siswa satu IP) dan rotasi IPv6;
+  nilai batas belum diubah dan menunggu keputusan produk.
+- **Retensi objek bukti bayar di R2 belum diotomatiskan** (belum ada cleanup R2); atur lifecycle bila
+  volume foto meningkat.
+- **Partial unique index `orders.total_amount` hanya mencakup `MENUNGGU_PEMBAYARAN` +
+  `MENUNGGU_VERIFIKASI`.** `DITOLAK` masih menahan stok dan tetap dihitung saat alokasi kode unik
+  lewat query aplikasi; perluasan predicate ke `DITOLAK` menunggu keputusan + migration `0003`.
+- **`GET /api/image-optimize` aktif dan diuji, tetapi belum dipakai UI**; kandidat dihapus atau dipakai.
 - **Belum ada verifikasi visual otomatis** (screenshot regression). Gate desain masih manual.
-- **Retensi bukti bayar** belum diotomatiskan; atur R2 lifecycle bila volume foto meningkat.
 - **Refund manual** tidak tercatat di sistem; hanya kebijakan luring.
 - **Nomor WA admin** disimpan di `app_settings` dan ditampilkan publik — pastikan memang nomor
   yang boleh dihubungi siswa.
-- **Dark mode** bergantung pada kesiapan token di `apps/web/src/styles/tokens.css`; jika belum
-  lengkap, aktifkan hanya setelah seluruh halaman diuji.
 - **D1 free tier**: pantau baris dibaca/hari bila trafik naik (indeks sudah dipasang untuk query utama).
 
 ## 5. Perintah Verifikasi
@@ -66,6 +92,7 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
 pnpm typecheck
 pnpm test
 pnpm lint
+pnpm format:check
 pnpm build
 ```
 

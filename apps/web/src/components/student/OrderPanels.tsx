@@ -357,24 +357,28 @@ export function PaymentPanel({
 				) : (
 					<span className="text-xs text-text-muted">Nomor admin belum diatur.</span>
 				)}
-				<Button
-					variant="dangerOutline"
-					onClick={() => setConfirmCancel(true)}
-					icon={<Ban aria-hidden="true" className="h-4 w-4" />}
-				>
-					Batalkan pesanan
-				</Button>
+				{order.can_cancel ? (
+					<Button
+						variant="dangerOutline"
+						onClick={() => setConfirmCancel(true)}
+						icon={<Ban aria-hidden="true" className="h-4 w-4" />}
+					>
+						Batalkan pesanan
+					</Button>
+				) : null}
 			</div>
 
-			<ConfirmDialog
-				open={confirmCancel}
-				title="Batalkan pesanan?"
-				message={`Pesanan ${order.id} akan dibatalkan dan stok dilepas. Tindakan ini tidak bisa diurungkan.`}
-				confirmLabel="Ya, batalkan"
-				loading={cancelMutation.isPending}
-				onCancel={() => setConfirmCancel(false)}
-				onConfirm={() => cancelMutation.mutate()}
-			/>
+			{order.can_cancel ? (
+				<ConfirmDialog
+					open={confirmCancel}
+					title="Batalkan pesanan?"
+					message={`Pesanan ${order.id} akan dibatalkan dan stok dilepas. Tindakan ini tidak bisa diurungkan.`}
+					confirmLabel="Ya, batalkan"
+					loading={cancelMutation.isPending}
+					onCancel={() => setConfirmCancel(false)}
+					onConfirm={() => cancelMutation.mutate()}
+				/>
+			) : null}
 		</div>
 	);
 }

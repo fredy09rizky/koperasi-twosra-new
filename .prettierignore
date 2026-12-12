@@ -7,3 +7,5 @@ source-project/
 refs/
 docs/audit/
 apps/web/public/sounds/
+# File konfigurasi Cloudflare Assets, bukan source yang diformat Prettier.
+apps/web/public/_headers

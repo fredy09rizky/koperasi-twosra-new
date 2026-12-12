@@ -20,8 +20,8 @@ Proyek ini **tidak memakai CI otomatis**. Semua pengecekan di atas dijalankan ma
 sebelum commit/push dan sekali lagi sebelum `pnpm deploy`. Alasannya: repo dikelola satu tim
 kecil, dan pengecekan lokal (ditambah smoke test E2E) sudah menangkap masalah yang sama tanpa
 menambah waktu tunggu di setiap push. Kalau suatu saat butuh otomatisasi, kontraknya jelas:
-`pnpm typecheck && pnpm test && pnpm lint && pnpm build` harus lulus di lingkungan bersih
-dengan `pnpm install --frozen-lockfile`.
+`pnpm typecheck && pnpm test && pnpm lint && pnpm format:check && pnpm build` harus lulus di
+lingkungan bersih dengan `pnpm install --frozen-lockfile`.
 
 Menjalankan sebagian:
 
@@ -51,10 +51,15 @@ Script membuat QRIS statis sintetis sendiri (tidak butuh QRIS merchant asli) dan
 `apps/web/public/images/logo-img.png` sebagai bukti. Ini **hanya untuk development**: pesanan uji
 dibuat nyata di database lokal.
 
+Akun admin bisa dibuat tanpa menulis password di argumen: `node scripts/create-admin.mjs admin`
+membaca password dari prompt TTY (tanpa echo), stdin, atau env `KOPERASI_ADMIN_PASSWORD`, sehingga
+tidak tersimpan di shell history.
+
 ## 2. Cakupan Test Otomatis
 
-Test dibuat **murni unit test** (tanpa miniflare/D1) supaya cepat dan stabil di CI. Yang diuji
-adalah logika yang paling mudah salah, bukan seluruh HTTP stack.
+Saat ini ada **103 test**: 87 di `apps/api` dan 16 di `packages/qris`. `apps/web` belum punya unit
+test (skrip `test`-nya memakai `--passWithNoTests`). Test berjalan sebagai Vitest murni
+(`vitest run`) tanpa miniflare/workerd; beberapa route diuji lewat `app.fetch` dengan D1 palsu.
 
 ### `packages/qris`
 
@@ -64,17 +69,35 @@ adalah logika yang paling mudah salah, bukan seluruh HTTP stack.
 
 ### `apps/api`
 
-| File             | Yang diuji                                                                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test/*.test.ts` | alokasi kode unik (anti-tabrakan), hash & verifikasi password PBKDF2, magic bytes gambar, pemetaan rentang tanggal WIB, escaping CSV, util format/ID |
+| File                           | Yang diuji                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `crypto.test.ts`               | hash & verifikasi PBKDF2, SHA-256, token acak, `randomInt`, masking rahasia                   |
+| `format.test.ts`               | Rupiah, tanggal WIB, aritmetika tanggal, normalisasi/validasi/masking nomor WA dan nama       |
+| `unique-amount.test.ts`        | alokasi kode unik (anti-tabrakan), deteksi bentrok index `total_amount`                       |
+| `pricing.test.ts`              | subtotal dari harga DB dan total minimum                                                      |
+| `magic-bytes.test.ts`          | deteksi JPG/PNG/WebP dan kecocokan MIME yang diklaim                                          |
+| `csv.test.ts`                  | BOM, delimiter `;`, escaping RFC-4180, nomor WA sebagai formula teks, nama file               |
+| `time.test.ts` / `ids.test.ts` | timestamp SQLite→ISO, batas hari WIB, pola ID pesanan, token acak                             |
+| `stats.test.ts`                | rentang statistik WIB dan pelengkapan seri tanggal                                            |
+| `settings-update.test.ts`      | `settingsUpdateSchema` (QRIS opsional) dan patch pengaturan yang hanya menulis kolom terkirim |
+| `settings-security.test.ts`    | validasi env, sanitasi token di path log, validasi QRIS statis/dinamis                        |
+| `security.test.ts`             | kebijakan image-optimizer (SSRF/allowlist) dan sanitasi kunci file                            |
+| `maintenance.test.ts`          | rate limit D1 (keputusan) dan laporan cron cleanup                                            |
+| `order-dto.test.ts`            | `can_upload_proof`/`can_cancel`, riwayat status, `proof_url` admin                            |
+| `order-payment.test.ts`        | route `GET /api/orders/:token` + instruksi QRIS (dengan D1 palsu)                             |
+| `http.test.ts`                 | wiring Hono: health, CSRF 403, 401 admin, 404, env invalid + header keamanan                  |
+| `app-routes.test.ts`           | peta 35 rute kontrak terdaftar                                                                |
+| `orders-query.test.ts`         | pemecahan query `IN` per 90 id (ekspor CSV > 100 pesanan)                                     |
 
-Yang **tidak** tercakup unit test: query D1, route HTTP, alur upload R2. Itu diverifikasi lewat
-checklist manual §4–§6.
+Jadi **route HTTP sekarang tercakup** lewat `app.fetch` dengan D1 palsu (`test-fixtures.ts`).
+Yang **belum** tercakup otomatis: D1 nyata, R2, alur admin penuh (approve/reject/pickup),
+pembuatan pesanan + reservasi stok, unggah bukti end-to-end, dan browser. Itu diverifikasi lewat
+checklist manual §4–§6 dan `scripts/e2e-smoke.mjs`.
 
 ## 3. Mengapa Tanpa `@cloudflare/vitest-pool-workers`
 
-`@cloudflare/vitest-pool-workers` 0.23 mewajibkan Vitest 4.x, sedangkan proyek memakai Vitest 5.x.
-Menambahkan pool-workers berarti menurunkan Vitest dan menambah miniflare/workerd ke CI. Untuk
+`@cloudflare/vitest-pool-workers` 0.23 mewajibkan Vitest 4.x (`^4.1.0`), sedangkan proyek memakai
+Vitest 5.x. Menambahkan pool-workers berarti menurunkan Vitest dan menambah miniflare/workerd. Untuk
 proyek seukuran ini, unit test murni + checklist manual memberi hasil lebih baik per biaya. Bila
 suatu saat perlu integrasi D1, tambahkan pool-workers **dan** vitest 4 khusus paket `apps/api`.
 
@@ -89,12 +112,16 @@ Persiapan: `pnpm dev`, database lokal sudah di-migrate & di-seed, QRIS sudah dii
 - [ ] checkout: nama < 2 karakter, kelas kosong, WA salah, tanggal lampau, tanggal > 7 hari
       semuanya menampilkan error inline (bukan alert browser)
 - [ ] checkout valid → halaman pesanan menampilkan QR, nominal, kode unik, hitung mundur
+- [ ] kirim field asing `total` dari devtools → `422 VALIDATION_ERROR`
+- [ ] hitung mundur berhenti di 00:00 saat `expires_at` lewat (tidak menjadi negatif)
 - [ ] nominal di QR + rincian = `subtotal + unique_code`
 - [ ] unggah file > 3 MB ditolak dengan pesan jelas
+- [ ] unggah tanpa content-type `multipart/form-data` → `422 PROOF_REQUIRED`
 - [ ] unggah file `.txt` yang di-rename jadi `.jpg` ditolak (magic bytes)
 - [ ] unggah bukti valid → status `MENUNGGU_VERIFIKASI`, hitung mundur berubah ke 24 jam
 - [ ] unggah ulang bukti saat `MENUNGGU_VERIFIKASI` mengikuti aturan
 - [ ] batal pesanan sebelum bukti → `DIBATALKAN`, stok kembali
+- [ ] tombol batal hanya muncul saat `can_cancel` (status `MENUNGGU_PEMBAYARAN` dan belum ada bukti)
 - [ ] biarkan pesanan lewat `expires_at` (ubah manual di DB) → cron/lazy sweep → `KEDALUWARSA`, stok kembali
 - [ ] setelah admin approve → halaman berubah `DIBAYAR` (polling 20 detik), suara sukses, PDF bisa diunduh
 - [ ] setelah admin reject → alasan tampil, form unggah ulang tersedia
@@ -112,30 +139,37 @@ Persiapan: `pnpm dev`, database lokal sudah di-migrate & di-seed, QRIS sudah dii
 - [ ] approve dengan nominal = total → sukses, stok berkurang, status `DIBAYAR`
 - [ ] approve dengan nominal berbeda → ditolak sampai override dicentang
 - [ ] approve dua kali (dua tab) → yang kedua `409`, stok **tidak** berkurang dua kali
+- [ ] approve dengan `override_mismatch` berupa string `"false"` → `422` (wajib boolean JSON)
 - [ ] reject tanpa alasan → validasi; reject dengan alasan → `DITOLAK` + tercatat di riwayat
 - [ ] tandai `SUDAH_DIAMBIL` → tidak bisa dikembalikan dari UI
 - [ ] CRUD produk: tambah, ubah, hapus, unggah gambar
 - [ ] ubah harga produk yang punya reservasi aktif → ditolak `409`
 - [ ] statistik: angka hanya dari pesanan `DIBAYAR`; bandingkan manual dengan data
 - [ ] ekspor CSV terbuka rapi di Excel (BOM, delimiter `;`, nomor WA tidak jadi notasi ilmiah)
+- [ ] laporan PDF memuat semua halaman rentang terpilih; rentang > 50 halaman ditolak dengan pesan, bukan PDF parsial
 - [ ] pengaturan: buka/tutup toko berpengaruh ke checkout baru (pesanan lama tetap lanjut)
+- [ ] simpan pengaturan saat kolom QRIS dikosongkan → status toko berubah, `qris_payload` lama tidak ikut terhapus
 - [ ] validasi QRIS: string valid menampilkan nama merchant + pratinjau QR; string dinamis ditolak
 - [ ] ganti password: password lemah ditolak; sukses → semua sesi berakhir, wajib login ulang
+- [ ] ganti password dengan password lama salah → `422`, sesi tetap aktif (tidak logout otomatis)
 - [ ] semua halaman admin responsif (sidebar → drawer di mobile, tabel → kartu)
 
 ## 6. Checklist Manual — Keamanan & Edge Case
 
 - [ ] kirim `POST /api/orders` tanpa header `Origin` dari curl → ditolak CSRF
-- [ ] kirim `total` palsu dari browser (devtools) → server tetap memakai hitungannya sendiri
+- [ ] kirim `total` palsu dari browser (devtools) → `422 VALIDATION_ERROR` (field asing ditolak)
 - [ ] akses `GET /api/files/proofs/...` → 404 (bukti tidak publik)
 - [ ] akses bukti milik pesanan lain dengan token sendiri → 404/403
 - [ ] login gagal 9× → rate limit 429 dengan `retry_after_seconds`
+- [ ] respons 429 memuat header `Retry-After` (detik) selain `retry_after_seconds` di body
 - [ ] checkout 11× dalam 10 menit → rate limit
 - [ ] `GET /api/admin/orders` tanpa cookie → 401
 - [ ] cookie admin yang `sid`-nya sudah diganti → 401 `SESSION_REPLACED`
 - [ ] unggah bukti 6× pada pesanan yang sama → ditolak
-- [ ] dua pesanan dengan total sama tidak bisa aktif bersamaan (index unik)
+- [ ] dua pesanan `MENUNGGU_*` dengan total sama tidak bisa aktif bersamaan (index unik); `DITOLAK` dijaga query aplikasi
 - [ ] header keamanan ada di respons API: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`
+- [ ] header keamanan dokumen HTML (`_headers`) memuat CSP `default-src 'self'` dan `X-Frame-Options: DENY`
+- [ ] buka halaman publik tanpa sesi → tidak memicu `GET /api/admin/session` (kueri sesi hanya aktif di `/admin`)
 - [ ] `grep -ri "pakasir\|gateway_" apps packages scripts migrations` → kosong
 
 ## 7. Matriks Regresi (fitur v1 → v2)

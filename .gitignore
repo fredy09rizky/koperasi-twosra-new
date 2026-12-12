@@ -6,6 +6,7 @@ node_modules/
 dist/
 build/
 .wrangler/
+apps/api/src/worker-configuration.d.ts
 .dev.vars
 .env
 .env.*

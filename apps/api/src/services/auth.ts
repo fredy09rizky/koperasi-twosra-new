@@ -16,7 +16,7 @@ import { nowSql, sqlToIso } from '../lib/time';
 import { generateSessionId } from '../lib/ids';
 import type { TelegramNotifier } from '../lib/telegram';
 import { notifyAdminEvent } from '../lib/telegram';
-import { insertAuditLog } from '../db/audit';
+import { insertAuditLogSafe } from '../db/audit';
 import {
 	clearAdminSession,
 	findAdminByUsername,
@@ -106,7 +106,7 @@ export async function login(
 
 	const sessionId = generateSessionId();
 	await recordAdminLogin(db, admin.username, sessionId, ip, device, nowText);
-	await insertAuditLog(db, {
+	await insertAuditLogSafe(db, {
 		actor: admin.username,
 		action: 'LOGIN_SUCCESS',
 		target: 'admin_session',
@@ -138,7 +138,7 @@ async function recordLoginFailure(
 	nowText: string
 ): Promise<void> {
 	try {
-		await insertAuditLog(db, {
+		await insertAuditLogSafe(db, {
 			actor: username || 'unknown',
 			action: 'LOGIN_FAILED',
 			target: 'admin_session',
@@ -159,7 +159,7 @@ export async function logout(
 	now: Date = new Date()
 ): Promise<ServiceResult<{ ok: true }>> {
 	await clearAdminSession(db, username, sessionId);
-	await insertAuditLog(db, {
+	await insertAuditLogSafe(db, {
 		actor: username,
 		action: 'LOGOUT',
 		target: 'admin_session',
@@ -196,14 +196,15 @@ export async function changePassword(params: ChangePasswordParams): Promise<Serv
 
 	const valid = await verifyPassword(input.current_password, admin.password_hash);
 	if (!valid) {
-		return failure(401, 'UNAUTHORIZED', 'Password lama tidak sesuai.', {
+		// 422 (bukan 401) agar frontend tidak menganggap sesi admin berakhir.
+		return failure(422, 'VALIDATION_ERROR', 'Password lama tidak sesuai.', {
 			current_password: 'Password lama tidak sesuai'
 		});
 	}
 
 	const newHash = await hashPassword(input.new_password);
 	await updateAdminPassword(db, username, newHash);
-	await insertAuditLog(db, {
+	await insertAuditLogSafe(db, {
 		actor: username,
 		action: 'PASSWORD_CHANGE',
 		target: 'admin_user',

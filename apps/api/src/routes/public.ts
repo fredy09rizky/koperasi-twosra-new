@@ -42,7 +42,10 @@ publicRoutes.get('/image-optimize', async (c) => {
 		quality: c.req.query('quality'),
 		fit: c.req.query('fit')
 	});
-	if (!result.ok) return fail(c, result.status, 'VALIDATION_ERROR', result.message);
+	if (!result.ok) {
+		const code = result.status === 403 ? 'FORBIDDEN' : 'VALIDATION_ERROR';
+		return fail(c, result.status, code, result.message);
+	}
 	return result.response;
 });
 

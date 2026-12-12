@@ -8,19 +8,21 @@
 
 ## 1. Prinsip Umum
 
-| Aspek             | Aturan                                                                                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Base path         | Semua endpoint di bawah `/api`. Selain itu dilayani sebagai aset statis/SPA.                                                                                                               |
-| Format            | JSON UTF-8. Pengecualian: unggah file memakai `multipart/form-data`.                                                                                                                       |
-| Envelope sukses   | `{ "success": true, "data": <payload> }`                                                                                                                                                   |
-| Envelope gagal    | `{ "success": false, "code": "<ApiErrorCode>", "message": "...", "fieldErrors?": {...} }`                                                                                                  |
-| Status HTTP       | 200/201 sukses, 400 validasi, 401 belum login, 403 terlarang/toko tutup, 404 tidak ditemukan, 409 konflik status, 413 file terlalu besar, 422 validasi field, 429 rate limit, 500 internal |
-| Waktu             | Semua timestamp dikirim ISO-8601 UTC (`2026-12-12T02:17:34.000Z`). Frontend mengubah ke WIB.                                                                                               |
-| Uang              | Integer rupiah penuh. Tidak ada desimal, tidak ada fee gateway.                                                                                                                            |
-| Idempotensi       | Aksi admin (`approve`/`reject`/`pickup`) memakai CAS `WHERE status = ...`; aksi ganda → `409`.                                                                                             |
-| Autentikasi admin | Cookie `twosra_admin` (HttpOnly, Secure, SameSite=Strict) berisi JWT 1 jam.                                                                                                                |
-| CSRF              | Semua `POST`/`PUT`/`DELETE` wajib lolos cek `Origin`/`Referer`. Tanpa header → wajib `x-internal-key` = `INTERNAL_WEBHOOK_KEY`.                                                            |
-| Rate limit        | D1 fixed-window. Lihat tabel per endpoint di §8.                                                                                                                                           |
+| Aspek             | Aturan                                                                                                                                                                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base path         | Semua endpoint di bawah `/api`. Selain itu dilayani sebagai aset statis/SPA.                                                                                                                                                                                                                        |
+| Format            | JSON UTF-8. Pengecualian: unggah file memakai `multipart/form-data`.                                                                                                                                                                                                                                |
+| Envelope sukses   | `{ "success": true, "data": <payload> }`                                                                                                                                                                                                                                                            |
+| Envelope gagal    | `{ "success": false, "code": "<ApiErrorCode>", "message": "...", "fieldErrors?": {...} }`                                                                                                                                                                                                           |
+| Status HTTP       | 200/201 sukses, 400 validasi, 401 belum login, 403 terlarang/toko tutup, 404 tidak ditemukan, 409 konflik status, 413 file terlalu besar, 415 tipe media tidak didukung, 422 validasi field, 429 rate limit, 500 internal, 502 gagal mengambil sumber eksternal, 503 dependensi belum dikonfigurasi |
+| Waktu             | Semua timestamp dikirim ISO-8601 UTC (`2026-12-12T02:17:34.000Z`). Frontend mengubah ke WIB.                                                                                                                                                                                                        |
+| Uang              | Integer rupiah penuh. Tidak ada desimal, tidak ada fee gateway.                                                                                                                                                                                                                                     |
+| Idempotensi       | Aksi admin (`approve`/`reject`/`pickup`) memakai CAS `WHERE status = ...`; aksi ganda → `409`.                                                                                                                                                                                                      |
+| Autentikasi admin | Cookie `twosra_admin` (HttpOnly, Secure, SameSite=Strict) berisi JWT 1 jam.                                                                                                                                                                                                                         |
+| CSRF              | Semua `POST`/`PUT`/`DELETE` wajib lolos cek `Origin`/`Referer`. Tanpa header → wajib `x-internal-key` = `INTERNAL_WEBHOOK_KEY`.                                                                                                                                                                     |
+| Rate limit        | D1 fixed-window. Lihat tabel per endpoint di §8. Respons `429` menyertakan header `Retry-After` (detik) dan `retry_after_seconds` di body.                                                                                                                                                          |
+| Cache             | Respons JSON `/api/*` memakai `Cache-Control: no-store`. Pengecualian: `/api/files/*` (`public, immutable`) dan `/api/image-optimize` (`public, max-age=86400`) mengatur cache sendiri.                                                                                                             |
+| Validasi ketat    | `POST /api/orders` memakai skema `strict`: field asing (mis. `total` kiriman browser) ditolak `422 VALIDATION_ERROR`, bukan diabaikan.                                                                                                                                                              |
 
 ## 2. Model Status Pesanan
 
@@ -38,7 +40,7 @@ MENUNGGU_PEMBAYARAN --unggah bukti--> MENUNGGU_VERIFIKASI
 - `MENUNGGU_PEMBAYARAN`: pesanan dibuat, stok direservasi, QR dinamis tersedia. `can_upload_proof = true`.
 - `MENUNGGU_VERIFIKASI`: bukti sudah diunggah. `expires_at` diperpanjang otomatis menjadi `now + 24 jam` agar stok tidak lepas saat admin belum sempat mengecek.
 - `DIBAYAR`: admin menyetujui. Stok fisik dipotong, reservasi `CONSUMED`, `paid_at` diisi.
-- `DITOLAK`: admin menolak dengan alasan. Reservasi **tidak** dilepas — siswa boleh unggah ulang (maks. 5 kali). Bila siswa tidak unggah ulang sampai `expires_at` → `KEDALUWARSA`.
+- `DITOLAK`: admin menolak dengan alasan. Reservasi **tidak** dilepas — siswa boleh unggah ulang (maks. 5 kali). Nominalnya tetap dihitung sebagai pesanan aktif saat alokasi kode unik sampai `expires_at` (partial unique index hanya mencakup `MENUNGGU_PEMBAYARAN` dan `MENUNGGU_VERIFIKASI`; lihat §5). Bila siswa tidak unggah ulang sampai `expires_at` → `KEDALUWARSA`.
 - `KEDALUWARSA`: cron/deadline melepas reservasi.
 - `DIBATALKAN`: siswa membatalkan sebelum ada bukti.
 
@@ -120,11 +122,11 @@ Server wajib:
 
 1. Validasi `Origin`/CSRF dan rate limit.
 2. Tolak bila `store_open = 0` → `403 STORE_CLOSED`.
-3. Validasi payload dengan `createOrderSchema`.
+3. Validasi payload dengan `createOrderSchema` (skema `strict` — field asing seperti `total` ditolak `422`).
 4. Validasi `pickup_date` ∈ [hari ini WIB, hari ini + 7 hari] → `422`.
 5. Ambil produk dari DB, hitung `subtotal` **dari DB** (harga browser tidak dipercaya).
 6. Tolak `subtotal < 1000` → `400 VALIDATION_ERROR`.
-7. Alokasikan **kode unik acak 1..99** sehingga `subtotal + kode` belum dipakai pesanan aktif lain (index unik parsial menjadi jaring terakhir; bentrok → ulangi maks. 10×).
+7. Alokasikan **kode unik acak 1..99** sehingga `subtotal + kode` belum dipakai pesanan aktif lain (`MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, dan `DITOLAK`); index unik parsial menjadi jaring terakhir untuk dua status pertama, bentrok → ulangi maks. 10×.
 8. Ambil `qris_payload` dari `app_settings`. Bila kosong → `503 PAYMENT_NOT_CONFIGURED`.
 9. Konversi string QRIS statis → dinamis dengan nominal `total_amount`, render SVG QR.
 10. Simpan `orders` + `order_items` + `stock_reservations` dalam satu `DB.batch()`.
@@ -207,17 +209,19 @@ Status pesanan untuk siswa (token rahasia, bukan ID pesanan).
 
 ### `POST /api/orders/:lookupToken/proof` — unggah bukti bayar
 
-Rate limit: 8 / 10 menit / IP. `multipart/form-data`, field `proof`.
+Rate limit: 8 / 10 menit / IP. Wajib `multipart/form-data` field `proof`; content-type lain → `422 PROOF_REQUIRED`.
+
+`Content-Length` melebihi 3 MB + margin multipart 512 KB ditolak `413 PROOF_INVALID` sebelum body diparse (hemat memori isolate).
 
 Aturan validasi file:
 
 - Ukuran ≤ 3 MB (`PROOF_MAX_BYTES`), MIME ∈ `image/jpeg|image/png|image/webp`, dan **magic bytes** harus cocok dengan MIME (jangan percaya header).
 - Hash SHA-256 dihitung; bila hash sama dengan pesanan lain → catat ke Telegram Security (bukan penolakan otomatis).
 - Simpan ke R2 dengan key `proofs/<orderId>/<timestamp>-<rand>.<ext>`.
-- Maksimal 5 unggahan per pesanan (`proof_attempts`) → `429`/`409` `CONFLICT`.
+- Maksimal 5 unggahan per pesanan (`proof_attempts`); percobaan ke-6 → `409 CONFLICT` (bukan `429`).
 
-Transisi: `MENUNGGU_PEMBAYARAN` **atau** `DITOLAK` → `MENUNGGU_VERIFIKASI`. Lainnya → `409 INVALID_ORDER_STATUS`.
-Saat transisi: set `proof_*`, `proof_attempts + 1`, `expires_at = now + 24 jam`, perpanjang `stock_reservations.expires_at` untuk reservasi `RESERVED`.
+Transisi: `MENUNGGU_PEMBAYARAN` **atau** `DITOLAK` → `MENUNGGU_VERIFIKASI`. Status lain → `409 INVALID_ORDER_STATUS`. Pesanan yang `expires_at`-nya sudah lewat ditandai `KEDALUWARSA` + reservasi dilepas saat itu, lalu respons `409 ORDER_EXPIRED`.
+Saat transisi, **satu `DB.batch()`** menjalankan set `proof_*`, `proof_attempts + 1`, `expires_at = now + 24 jam`, **dan** perpanjangan `stock_reservations.expires_at` untuk reservasi `RESERVED`, sehingga stok tidak bisa lepas di antara dua tulisan.
 
 ### `GET /api/orders/:lookupToken/proof`
 
@@ -249,6 +253,21 @@ respons `valid: false` agar tidak ada beda perlakuan antara "salah token" dan "t
 
 Aset publik dari R2 (hanya prefix `products/` dan `qris/`). Prefix `proofs/` **tidak boleh** dilayani route ini.
 
+Cache: `public, max-age=31536000, immutable` untuk kedua prefix.
+
+### `GET /api/image-optimize`
+
+Mengambil gambar eksternal yang lolos allowlist lalu meneruskannya sebagai gambar teroptimasi. Endpoint publik ini aktif dan diuji, tetapi **belum dipakai halaman mana pun** (kandidat pembersihan; lihat `docs/ai/CURRENT_STATE.md` §4). Cache respons: `public, max-age=86400`.
+
+Query: `url` (wajib, absolut atau relatif), `width` (64–2000, default 720), `height` (64–2000, default 480), `quality` (35–90, default 72), `fit` (`cover`/`contain`/`scale-down`, default `cover`).
+
+Rate limit: 60 / 10 menit / IP.
+
+- Hanya `http(s)`; host localhost/IP privat (10/8, 127/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10), `.local`, `.internal`, dan literal IPv6 diblokir (`400`).
+- Host harus cocok dengan `IMAGE_ALLOWED_DOMAINS` (default `images.pexels.com,i.ibb.co`); daftar aktif tersedia lewat `GET /api/admin/image-policy`. Domain di luar allowlist → `403 FORBIDDEN`.
+- Sumber wajib `content-type: image/*` **dan** raster `image/jpeg|image/png|image/webp`; SVG/tipe lain → `415`.
+- Batas ukuran sumber 5 MB (`413`), timeout fetch 8 detik, redirect tidak diikuti (`400`), gagal fetch → `502`.
+
 ## 4. Endpoint Admin
 
 Semua route di bawah `/api/admin` (kecuali `login`) wajib cookie sesi valid.
@@ -270,11 +289,13 @@ Hapus cookie + `active_session_id`.
 
 ### `POST /api/admin/password`
 
-Body `{ current_password, new_password, confirm_password }`. Validasi password kuat, lalu **invalidasi semua sesi** (hapus cookie juga) → admin wajib login ulang.
+Body `{ current_password, new_password, confirm_password }`. Validasi password kuat, lalu **invalidasi semua sesi** (hapus cookie juga) → admin wajib login ulang. Password lama salah → `422 VALIDATION_ERROR` (bukan `401`, agar frontend tidak menganggap sesi berakhir).
 
 ### `GET /api/admin/orders?status=&search=&from=&to=&page=&limit=`
 
 Daftar pesanan dengan pagination. `status` boleh `ALL` atau salah satu `OrderStatus`.
+
+Urutan: `created_at DESC` (terbaru dulu), **kecuali** `status=MENUNGGU_VERIFIKASI` yang memakai `created_at ASC` (antrean tertua dulu) — lihat `WORKFLOW.md` §5.
 
 ```json
 {
@@ -301,9 +322,11 @@ Stream bukti bayar untuk admin.
 
 Body `{ verified_amount, note?, override_mismatch? }`.
 
-1. CAS `UPDATE orders SET status='DIBAYAR' ... WHERE id=? AND status='MENUNGGU_VERIFIKASI'`. `changes = 0` → `409`.
-2. Bila `verified_amount !== total_amount` dan `override_mismatch !== true` → `409 AMOUNT_MISMATCH` (nominal diterima vs tagihan).
-3. Dalam satu `DB.batch()`: update order (`DIBAYAR`, `paid_at`, `reviewed_by`, `reviewed_at`, `verified_amount`), potong `products.stock`, ubah reservasi → `CONSUMED`, insert `payment_reviews`.
+`override_mismatch` wajib boolean JSON asli; string `"false"` ditolak `422`.
+
+1. Baca pesanan. Status bukan `MENUNGGU_VERIFIKASI` → `409 CONFLICT`.
+2. Bila `verified_amount !== total_amount` dan `override_mismatch !== true` → `409 AMOUNT_MISMATCH` (nominal diterima vs tagihan). Pengecekan ini terjadi **sebelum** batch apa pun.
+3. Satu `DB.batch()` dengan urutan yang menjadi kontrak: insert `payment_reviews` (dijaga `EXISTS orders.status='MENUNGGU_VERIFIKASI'`), CAS update order (`DIBAYAR`, `paid_at`, `reviewed_by`, `reviewed_at`, `verified_amount`), potong `products.stock`, ubah reservasi → `CONSUMED`. `results[0].meta.changes === 0` (insert review gagal) → `409 CONFLICT`; aksi ganda tidak berefek.
 4. Notifikasi Telegram topic `Order`.
 
 Response `{ success: true, data: { ...AdminOrderDetailDto } }`.
@@ -320,6 +343,8 @@ Hanya dari `DIBAYAR` + `pickup_status='BELUM_DIAMBIL'` → `SUDAH_DIAMBIL` + `pi
 
 CSV (`text/csv`, `Content-Disposition: attachment`) berisi pesanan `DIBAYAR` saja, kolom:
 `order_id,created_at,paid_at,customer_name,customer_class,wa_number,pickup_date,pickup_slot,items,subtotal,unique_code,total_amount,pickup_status`.
+
+Item pesanan diambil per potongan 90 id (batas parameter D1), jadi ekspor tetap utuh untuk ratusan pesanan lunas.
 
 ### `GET /api/admin/products` — semua produk (termasuk stok fisik & reservasi)
 
@@ -342,6 +367,8 @@ Guard: tolak perubahan `code`/`name`/`category`/`price` dan penghapusan bila ada
 ### `PUT /api/admin/settings`
 
 Body `settingsUpdateSchema`. `store_open` wajib; field lain (`qris_payload`, `qris_merchant_name`, `admin_wa_number`, `store_note`) **opsional** — field yang tidak dikirim tidak diubah, jadi `{ "store_open": false }` valid untuk menutup toko tanpa menyentuh QRIS. Bila `qris_payload` dikirim/berubah, validasi dulu dengan modul QRIS (harus statis & CRC valid) → `422 QRIS_INVALID`.
+
+Form pengaturan hanya mengirim `qris_payload` bila kolomnya tidak kosong, agar menutup toko tidak menghapus QRIS yang sudah tersimpan.
 
 ### `POST /api/admin/settings/qris-image`
 
@@ -390,16 +417,17 @@ Catatan: tidak ada fee gateway lagi, sehingga `gross_revenue === net_revenue ===
 - Stok tersedia = `stock − Σ quantity reservasi RESERVED yang belum expired`.
 - Reserve terjadi saat pesanan dibuat, dalam batch yang sama dengan insert order.
 - Reserve gagal bila stok tersedia < quantity → `409 STOCK_INSUFFICIENT` (sertakan produk yang bentrok).
-- Release terjadi saat: batal, kedaluwarsa, atau reject yang tidak dilanjutkan.
+- Release **hanya** saat batal atau kedaluwarsa. Reject **tidak** melepas reservasi: `DITOLAK` menahan stok sampai `expires_at` (siswa masih boleh unggah ulang), lalu cron/lazy sweep yang melepas.
 - Consume terjadi saat approve: `stock = stock - qty` + reservasi `CONSUMED`.
 - Cron `*/10 * * * *` dan lazy sweep sebelum operasi stok melepas reservasi kedaluwarsa.
+- Kode unik dialokasikan dengan menghitung `MENUNGGU_PEMBAYARAN` + `MENUNGGU_VERIFIKASI` + `DITOLAK` sebagai aktif (query aplikasi). Partial unique index hanya mencakup dua status pertama; perluasan predicate ke `DITOLAK` masih menunggu migration `0003` (keputusan produk).
 
 ## 6. QRIS Dinamis
 
-Modul: `packages/qris` (port dari [verssache/qris-dinamis](https://github.com/verssache/qris-dinamis), MIT).
+Modul: `packages/qris` (port dari [verssache/qris-dinamis](https://github.com/verssache/qris-dinamis), MIT). File utama: `src/parser.ts`, `src/validator.ts`, `src/converter.ts`, `src/qr.ts`.
 
-- `parseQRIS(payload)` → struktur TLV (merchant name, city, method, CRC).
-- `validateQRIS(payload)` → `{ valid, errors[] }` (struktur + CRC16-CCITT).
+- `parseQris(payload)` → struktur TLV (merchant name, city, method, CRC).
+- `validateQris(payload)` → `{ valid, errors[] }` (struktur + CRC16-CCITT).
 - `convertToDynamic(payload, amount)` → string baru: tag `01` = `12` (dinamis), sisipkan tag `54` = nominal, hitung ulang CRC tag `63`.
 - `renderQrSvg(text, options?)` → SVG string untuk ditampilkan.
 - Payload yang **sudah dinamis** (punya tag 54 / tag 01 = 12) harus ditolak di pengaturan admin dengan pesan agar admin memakai QRIS statis.
@@ -413,22 +441,24 @@ Modul: `packages/qris` (port dari [verssache/qris-dinamis](https://github.com/ve
 4. **CSRF** untuk semua request mutating; cookie admin `SameSite=Strict`.
 5. **Single session admin**; ganti password mengakhiri semua sesi.
 6. **Rate limit** per IP pada login, buat pesanan, unggah bukti.
-7. **Jangan bocorkan token**: `lookup_token`, `verification_token`, `qris_payload` penuh tidak boleh masuk log; potong/mask.
+7. **Jangan bocorkan token**: `lookup_token`, `verification_token`, `qris_payload` penuh tidak boleh masuk log. Request logger me-rewrite path (`/api/orders/:lookupToken`, `/api/verify/:verificationToken`) sebelum dicatat dan menyertakan `x-request-id`; error tak tertangani mencatat path tersanitasi + `requestId` yang sama.
 8. **Error seragam** untuk login gagal.
-9. **Header keamanan**: CSP ketat (tanpa CDN eksternal — semua aset di-bundle), `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS.
-10. **Validasi environment** saat request pertama: `JWT_SECRET` (≥32 char) wajib; `ENVIRONMENT` wajib.
+9. **Header keamanan**: `/api/*` dipasangi header dari Worker (CSP `default-src 'none'`, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP, HSTS saat HTTPS); dokumen HTML & aset statis mendapat header setara dari `apps/web/public/_headers` (CSP `default-src 'self'`, tanpa CDN eksternal).
+10. **Validasi environment** sebelum handler dijalankan pada setiap request `/api/*`: `JWT_SECRET` (≥32 char) wajib; `ENVIRONMENT` wajib.
 
 ## 8. Ringkasan Rate Limit
 
-| Namespace      | Batas | Window   | Kunci |
-| -------------- | ----- | -------- | ----- |
-| `order-create` | 10    | 10 menit | IP    |
-| `proof-upload` | 8     | 10 menit | IP    |
-| `admin-login`  | 8     | 15 menit | IP    |
-| `order-read`   | 120   | 10 menit | IP    |
-| `admin-mutate` | 240   | 10 menit | IP    |
+| Namespace        | Batas | Window   | Kunci |
+| ---------------- | ----- | -------- | ----- |
+| `order-create`   | 10    | 10 menit | IP    |
+| `proof-upload`   | 8     | 10 menit | IP    |
+| `admin-login`    | 8     | 15 menit | IP    |
+| `order-read`     | 120   | 10 menit | IP    |
+| `verify-read`    | 300   | 10 menit | IP    |
+| `admin-mutate`   | 240   | 10 menit | IP    |
+| `image-optimize` | 60    | 10 menit | IP    |
 
-Respons `429`: `{ "success": false, "code": "RATE_LIMITED", "message": "...", "retry_after_seconds": 120 }`.
+Respons `429`: header `Retry-After: 120` **dan** body `{ "success": false, "code": "RATE_LIMITED", "message": "...", "retry_after_seconds": 120 }`.
 
 ## 9. Notifikasi Telegram (opsional)
 
@@ -440,7 +470,9 @@ Bila `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` diisi:
 | Bukti bayar diunggah                                | `Order`    |
 | Admin approve/reject                                | `Order`    |
 | Bukti duplikat antar pesanan                        | `Security` |
-| Login admin gagal berulang / rate limit             | `Security` |
+| Login admin gagal (dikirim pada setiap percobaan)   | `Security` |
 | Login admin sukses, ganti password, ubah pengaturan | `Admin`    |
 
 Notifikasi tidak pernah menggagalkan request utama (`waitUntil`, error ditelan + di-log).
+
+Rate limit **tidak** mengirim notifikasi Telegram; sinyal `Security` hanya untuk login gagal dan bukti duplikat.

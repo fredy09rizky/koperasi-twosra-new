@@ -5,7 +5,7 @@ import { fail } from './lib/http';
 import { createLogger, errorMessage } from './lib/logger';
 import { csrfMiddleware } from './middleware/csrf';
 import { requireAdmin } from './middleware/auth';
-import { requestLogger } from './middleware/request-logger';
+import { requestLogger, sanitizeRequestPath } from './middleware/request-logger';
 import publicRoutes from './routes/public';
 import orderRoutes from './routes/orders';
 import fileRoutes from './routes/files';
@@ -39,6 +39,11 @@ app.use('/api/*', async (c, next) => {
 	if (new URL(c.req.url).protocol === 'https:') {
 		c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 	}
+	// Respons JSON API tidak boleh disimpan cache bersama (berisi data pesanan bertoken).
+	// Route aset publik dan optimasi gambar mengatur Cache-Control sendiri.
+	if (!c.res.headers.has('Cache-Control')) {
+		c.header('Cache-Control', 'no-store');
+	}
 });
 
 app.use('/api/*', csrfMiddleware());
@@ -59,7 +64,8 @@ app.notFound((c) => {
 app.onError((error, c) => {
 	createLogger(c.env).error('Error tidak tertangani', {
 		error: errorMessage(error),
-		path: c.req.path,
+		path: sanitizeRequestPath(c.req.path),
+		requestId: c.get('requestId'),
 		method: c.req.method
 	});
 	return fail(c, 500, 'INTERNAL_ERROR', 'Terjadi kesalahan pada server. Silakan coba lagi.');

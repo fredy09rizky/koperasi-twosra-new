@@ -57,7 +57,9 @@ export function CatalogPage() {
 	} = useQuery({
 		queryKey: queryKeys.products,
 		queryFn: api.products,
-		staleTime: 60_000
+		staleTime: 60_000,
+		// Stok bergerak cepat; segarkan katalog saat pengguna kembali ke tab ini.
+		refetchOnWindowFocus: true
 	});
 	const { data: store, isError: storeError } = useQuery({
 		queryKey: queryKeys.store,

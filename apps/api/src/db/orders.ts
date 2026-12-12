@@ -53,6 +53,9 @@ export type PaymentReviewRow = {
 	created_at: string;
 };
 
+/** Jumlah id maksimum per query `IN (...)` agar tidak melewati batas parameter D1. */
+const ITEMS_QUERY_CHUNK = 90;
+
 export type OrderListFilter = {
 	status?: string;
 	search?: string;
@@ -92,18 +95,23 @@ export async function getItemsForOrders(
 ): Promise<Map<string, OrderItemRow[]>> {
 	const grouped = new Map<string, OrderItemRow[]>();
 	if (orderIds.length === 0) return grouped;
-	const placeholders = orderIds.map(() => '?').join(', ');
-	const result = await db
-		.prepare(
-			`SELECT order_id, product_id, product_code, product_name, unit_price, quantity, line_total
-			 FROM order_items WHERE order_id IN (${placeholders}) ORDER BY id ASC`
-		)
-		.bind(...orderIds)
-		.all<OrderItemRow>();
-	for (const row of result.results) {
-		const list = grouped.get(row.order_id) ?? [];
-		list.push(row);
-		grouped.set(row.order_id, list);
+	// D1 membatasi sekitar 100 parameter terikat per query. Ekspor CSV bisa memuat
+	// seluruh pesanan lunas (bisa > 100), jadi id dipecah agar query tetap valid.
+	for (let start = 0; start < orderIds.length; start += ITEMS_QUERY_CHUNK) {
+		const chunk = orderIds.slice(start, start + ITEMS_QUERY_CHUNK);
+		const placeholders = chunk.map(() => '?').join(', ');
+		const result = await db
+			.prepare(
+				`SELECT order_id, product_id, product_code, product_name, unit_price, quantity, line_total
+				 FROM order_items WHERE order_id IN (${placeholders}) ORDER BY id ASC`
+			)
+			.bind(...chunk)
+			.all<OrderItemRow>();
+		for (const row of result.results) {
+			const list = grouped.get(row.order_id) ?? [];
+			list.push(row);
+			grouped.set(row.order_id, list);
+		}
 	}
 	return grouped;
 }
@@ -185,8 +193,13 @@ function buildWhere(filter: Omit<OrderListFilter, 'limit' | 'offset'>): {
 
 export async function listAdminOrders(db: D1Database, filter: OrderListFilter): Promise<OrderRow[]> {
 	const { clause, binds } = buildWhere(filter);
+	// Antrean verifikasi dibaca dari yang paling lama menunggu (docs/WORKFLOW §5);
+	// status lain tetap terbaru dulu.
+	const direction = filter.status === 'MENUNGGU_VERIFIKASI' ? 'ASC' : 'DESC';
 	const result = await db
-		.prepare(`SELECT * FROM orders ${clause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`)
+		.prepare(
+			`SELECT * FROM orders ${clause} ORDER BY created_at ${direction}, id ${direction} LIMIT ? OFFSET ?`
+		)
 		.bind(...binds, filter.limit, filter.offset)
 		.all<OrderRow>();
 	return result.results;

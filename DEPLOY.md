@@ -31,8 +31,7 @@ Resource yang dibutuhkan:
 
 ```bash
 pnpm install
-pnpm add -g wrangler   # atau pakai `pnpm exec wrangler` dari root
-wrangler login
+pnpm exec wrangler login   # wrangler sudah devDependency; jangan pakai versi global
 ```
 
 ## 3. Setup Pertama Kali
@@ -40,8 +39,8 @@ wrangler login
 ### 3.1 Buat resource
 
 ```bash
-wrangler d1 create koperasi_db
-wrangler r2 bucket create koperasi-media
+pnpm exec wrangler d1 create koperasi_db
+pnpm exec wrangler r2 bucket create koperasi-media
 ```
 
 Salin `database_id` dari output D1 ke `wrangler.jsonc`:
@@ -62,7 +61,7 @@ Bucket **tidak perlu** dibuat publik — semua penyajian lewat Worker.
 ### 3.2 Jalankan skema database
 
 ```bash
-wrangler d1 execute koperasi_db --remote --file=migrations/0001_init.sql
+pnpm exec wrangler d1 execute koperasi_db --remote --file=migrations/0001_init.sql
 ```
 
 Skema ini bersifat bootstrap (drop + create). **Jangan** jalankan ulang di production yang sudah
@@ -73,29 +72,33 @@ berisi data — untuk perubahan berikutnya buat migration baru.
 ```bash
 # wajib
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"   # salin hasilnya
-wrangler secret put JWT_SECRET
-wrangler secret put ENVIRONMENT            # isi: production
+pnpm exec wrangler secret put JWT_SECRET
+pnpm exec wrangler secret put ENVIRONMENT            # isi: production
 
 # opsional — notifikasi Telegram
-wrangler secret put TELEGRAM_BOT_TOKEN
-wrangler secret put TELEGRAM_CHAT_ID
-wrangler secret put TELEGRAM_TOPIC_ORDER     # mis. 3
-wrangler secret put TELEGRAM_TOPIC_SECURITY  # mis. 4
-wrangler secret put TELEGRAM_TOPIC_ADMIN     # mis. 5
+pnpm exec wrangler secret put TELEGRAM_BOT_TOKEN
+pnpm exec wrangler secret put TELEGRAM_CHAT_ID
+pnpm exec wrangler secret put TELEGRAM_TOPIC_ORDER     # mis. 3
+pnpm exec wrangler secret put TELEGRAM_TOPIC_SECURITY  # mis. 4
+pnpm exec wrangler secret put TELEGRAM_TOPIC_ADMIN     # mis. 5
 
 # opsional
-wrangler secret put IMAGE_ALLOWED_DOMAINS
-wrangler secret put INTERNAL_WEBHOOK_KEY
+pnpm exec wrangler secret put IMAGE_ALLOWED_DOMAINS
+pnpm exec wrangler secret put INTERNAL_WEBHOOK_KEY   # hanya bila ada pemanggil non-browser
 ```
 
 Catatan: `vars` di `wrangler.jsonc` (mis. `APP_NAME`) bukan secret dan bisa diedit langsung.
+Environment divalidasi di **setiap** request `/api/*`; bila `JWT_SECRET`/`ENVIRONMENT` salah,
+semua endpoint mengembalikan 500 generik (detail ada di log).
 
 ### 3.4 Buat akun admin
 
 ```bash
-node scripts/create-admin.mjs admin "PasswordKuatSekali123"
+node scripts/create-admin.mjs admin        # password diminta lewat prompt (tidak masuk shell history)
+# alternatif non-interaktif: set env KOPERASI_ADMIN_PASSWORD lebih dulu (jangan simpan di repo),
+# atau kirim password lewat stdin (mis. dari password manager).
 # perintah itu mencetak satu statement SQL INSERT OR REPLACE
-wrangler d1 execute koperasi_db --remote --command "<SQL yang dicetak>"
+pnpm exec wrangler d1 execute koperasi_db --remote --command "<SQL yang dicetak>"
 ```
 
 Ganti password setelah login pertama lewat menu **Pengaturan → Ganti password**.
@@ -106,6 +109,10 @@ Ganti password setelah login pertama lewat menu **Pengaturan → Ganti password*
 pnpm build       # build React ke apps/web/dist
 pnpm deploy      # build ulang + wrangler deploy
 ```
+
+`apps/web/public/_headers` ikut tersalin ke `apps/web/dist/_headers` saat build; file itu yang
+memasang CSP/HSTS/X-Frame-Options untuk dokumen HTML dan aturan cache aset. Jangan menambah header
+dokumen lewat dashboard Cloudflare tanpa memperbarui file tersebut.
 
 Setelah deploy, buka `https://koperasi-twosra.<subdomain>.workers.dev`.
 
@@ -124,16 +131,17 @@ Tanpa string QRIS, checkout akan ditolak dengan `PAYMENT_NOT_CONFIGURED`. Ini di
 
 ```bash
 pnpm install
-pnpm typecheck && pnpm test && pnpm lint
+pnpm typecheck && pnpm test && pnpm lint && pnpm format:check
 pnpm deploy
 ```
 
 `pnpm deploy` menjalankan `pnpm build` lalu `wrangler deploy`. Tidak ada langkah database otomatis.
 Perubahan skema dilakukan manual dan terkontrol.
 
-## 5. Deployment via GitHub Actions (opsional)
+## 5. Deployment via GitHub Actions (opsional; repo saat ini tanpa CI)
 
-Bila ingin otomatis dari GitHub, buat `.github/workflows/deploy.yml`:
+CI otomatis sengaja dihapus agar repo ringan. Bila ingin mengaktifkannya lagi, buat
+`.github/workflows/deploy.yml` dengan gate yang sama seperti lokal:
 
 ```yaml
 name: Deploy
@@ -150,7 +158,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck && pnpm test
+      - run: pnpm typecheck && pnpm test && pnpm lint && pnpm format:check
       - run: pnpm build
       - uses: cloudflare/wrangler-action@v3
         with:
@@ -175,6 +183,9 @@ Jangan lupa set secret Worker sekali secara manual (§3.3) — GitHub Actions ti
 # health
 curl -s https://<domain>/api/health
 
+# header dokumen HTML (harus menampilkan CSP, X-Frame-Options: DENY, HSTS)
+curl -sI https://<domain>/ | findstr /i "content-security-policy x-frame-options strict-transport"
+
 # katalog kosong/berisi
 curl -s https://<domain>/api/products | head -c 400
 
@@ -196,15 +207,15 @@ Checklist manual:
 
 ## 8. Operasional Harian
 
-| Tugas                    | Cara                                                                    |
-| ------------------------ | ----------------------------------------------------------------------- |
-| Verifikasi antrean bukti | `/admin` → antrean verifikasi → periksa → approve/reject                |
-| Tutup sementara pesanan  | `/admin/pengaturan` → matikan **Toko buka**, isi catatan                |
-| Tambah/ubah produk       | `/admin/produk`                                                         |
-| Lihat pendapatan         | `/admin/statistik` (hanya pesanan `DIBAYAR`)                            |
-| Ekspor laporan           | tombol CSV di `/admin/pesanan`, atau laporan PDF di statistik           |
-| Ganti password admin     | `/admin/pengaturan` (semua sesi berakhir, login ulang)                  |
-| Rotasi JWT               | `wrangler secret put JWT_SECRET` → semua sesi lama otomatis tidak valid |
+| Tugas                    | Cara                                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Verifikasi antrean bukti | `/admin` → antrean verifikasi → periksa → approve/reject                                                                                             |
+| Tutup sementara pesanan  | `/admin/pengaturan` → matikan **Toko buka**, isi catatan                                                                                             |
+| Tambah/ubah produk       | `/admin/produk`                                                                                                                                      |
+| Lihat pendapatan         | `/admin/statistik` (hanya pesanan `DIBAYAR`)                                                                                                         |
+| Ekspor laporan           | tombol CSV di `/admin/pesanan`; laporan PDF memuat semua pesanan pada rentang (maks. 50 halaman ≈ 5.000 transaksi, di atas itu ditolak dengan pesan) |
+| Ganti password admin     | `/admin/pengaturan` (semua sesi berakhir, login ulang)                                                                                               |
+| Rotasi JWT               | `wrangler secret put JWT_SECRET` → semua sesi lama otomatis tidak valid                                                                              |
 
 ## 9. Rollback
 
@@ -221,7 +232,7 @@ Rollback **tidak** memutar balik perubahan database. Karena itu:
 - perubahan skema harus kompatibel mundur (tambahkan kolom, jangan hapus langsung);
 - backup D1 sebelum migration besar:
   ```bash
-  wrangler d1 export koperasi_db --remote --output=backup-$(date +%F).sql
+  pnpm exec wrangler d1 export koperasi_db --remote --output=backup-2026-12-12.sql
   ```
 
 ## 10. Backup & Retensi
@@ -229,24 +240,28 @@ Rollback **tidak** memutar balik perubahan database. Karena itu:
 - **D1**: ekspor mingguan `wrangler d1 export` simpan di penyimpanan aman.
 - **R2**: aktifkan Object Lifecycle untuk menghapus bukti bayar lama (mis. > 180 hari) setelah
   tidak diperlukan; jangan hapus bukti untuk pesanan yang masih bisa disengketakan.
+  Sistem **tidak** menghapus objek bukti secara otomatis (kebijakan retensi belum diputuskan).
 - **Audit log**: dipangkas otomatis oleh cron setelah 90 hari.
 
 ## 11. Biaya & Kuota (perkiraan)
 
-Untuk koperasi sekolah dengan puluhan transaksi/hari, seluruh komponen masuk free tier:
-Workers 100rb request/hari, D1 5 juta baris dibaca/hari, R2 10 GB. Pantau di dashboard
-**Workers & Pages → Metrics** dan **D1 → Metrics**. Yang paling cepat tumbuh adalah R2 karena
-foto bukti; atur lifecycle bila perlu.
+Untuk koperasi sekolah dengan puluhan transaksi/hari, komponen utama umumnya masih masuk free
+tier: Workers 100rb request/hari, D1 5 juta baris dibaca/hari, R2 10 GB. Ini perkiraan — kuota
+Cloudflare bisa berubah dan `observability` dapat memengaruhi biaya; verifikasi di dashboard
+**Workers & Pages → Metrics**, **D1 → Metrics**, dan halaman pricing sebelum menjanjikan gratis.
+Yang paling cepat tumbuh adalah R2 karena foto bukti; atur lifecycle bila perlu.
 
 ## 12. Troubleshooting
 
-| Gejala                                          | Penyebab umum                        | Solusi                                                |
-| ----------------------------------------------- | ------------------------------------ | ----------------------------------------------------- |
-| `Environment validation failed: JWT_SECRET ...` | secret belum di-set                  | `wrangler secret put JWT_SECRET`                      |
-| checkout `PAYMENT_NOT_CONFIGURED`               | string QRIS kosong                   | isi di Pengaturan → Validasi → Simpan                 |
-| checkout `STORE_CLOSED`                         | toko ditutup                         | nyalakan **Toko buka**                                |
-| QRIS discan tapi nominal tidak muncul           | string QRIS yang diisi sudah dinamis | gunakan QRIS **statis** (tag 01 = 11)                 |
-| unggah bukti 413                                | file > 3 MB                          | minta siswa kompres / gunakan screenshot              |
-| bukti 422                                       | MIME tidak cocok dengan isi file     | pastikan file benar-benar JPG/PNG/WebP                |
-| admin logout sendiri                            | login di perangkat lain              | perilaku normal (single session)                      |
-| aset 404 setelah deploy                         | `pnpm build` belum jalan             | jalankan `pnpm deploy` (bukan `wrangler deploy` saja) |
+| Gejala                                          | Penyebab umum                        | Solusi                                                                            |
+| ----------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
+| `Environment validation failed: JWT_SECRET ...` | secret belum di-set                  | `wrangler secret put JWT_SECRET`                                                  |
+| checkout `PAYMENT_NOT_CONFIGURED`               | string QRIS kosong                   | isi di Pengaturan → Validasi → Simpan                                             |
+| checkout `STORE_CLOSED`                         | toko ditutup                         | nyalakan **Toko buka**                                                            |
+| QRIS discan tapi nominal tidak muncul           | string QRIS yang diisi sudah dinamis | gunakan QRIS **statis** (tag 01 = 11)                                             |
+| unggah bukti 413                                | file > 3 MB                          | minta siswa kompres / gunakan screenshot                                          |
+| bukti 422                                       | MIME tidak cocok dengan isi file     | pastikan file benar-benar JPG/PNG/WebP                                            |
+| `429` saat banyak siswa checkout                | rate limit per IP (NAT sekolah)      | sementara: minta siswa pakai jaringan seluler; kebijakan limit menunggu keputusan |
+| admin logout sendiri                            | login di perangkat lain              | perilaku normal (single session)                                                  |
+| login admin gagal di http://127.0.0.1           | cookie `Secure` ditolak browser      | buka lewat `http://localhost:8787`                                                |
+| aset 404 setelah deploy                         | `pnpm build` belum jalan             | jalankan `pnpm deploy` (bukan `wrangler deploy` saja)                             |

@@ -173,12 +173,15 @@ function SettingsForm({ settings }: { settings: AdminSettingsDto }) {
 
 	const handleSave = () => {
 		setServerError(null);
+		const trimmedQris = qrisPayload.trim();
 		const result = settingsUpdateSchema.safeParse({
 			store_open: storeOpen,
 			store_note: storeNote.trim() || null,
-			qris_payload: qrisPayload.trim(),
 			qris_merchant_name: merchantName.trim() || null,
-			admin_wa_number: adminWa.trim() || null
+			admin_wa_number: adminWa.trim() || null,
+			// `qris_payload` opsional: jangan kirim string kosong agar status toko tetap
+			// bisa disimpan saat QRIS belum diatur. Bila sudah terisi, tetap dikirim utuh.
+			...(trimmedQris ? { qris_payload: trimmedQris } : {})
 		});
 		if (!result.success) {
 			const fieldErrors = toFieldErrors(result.error);

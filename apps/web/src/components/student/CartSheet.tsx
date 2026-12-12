@@ -21,7 +21,11 @@ export function CartSheet() {
 	const { isOpen, close } = useCartSheet();
 	const { lines, count, subtotal, increment, decrement, remove, clear } = useCart();
 	const [confirmClear, setConfirmClear] = useState(false);
-	const { data: store } = useQuery({ queryKey: queryKeys.store, queryFn: api.store, staleTime: 60_000 });
+	const { data: store, isLoading: isStoreLoading } = useQuery({
+		queryKey: queryKeys.store,
+		queryFn: api.store,
+		staleTime: 60_000
+	});
 
 	const storeOpen = store?.open === true;
 	const canCheckout = lines.length > 0 && storeOpen;
@@ -53,7 +57,11 @@ export function CartSheet() {
 								</Link>
 							) : (
 								<Button variant="primary" disabled>
-									{storeOpen ? 'Keranjang kosong' : 'Koperasi tutup'}
+									{isStoreLoading
+										? 'Memuat status toko…'
+										: storeOpen
+											? 'Keranjang kosong'
+											: 'Koperasi tutup'}
 								</Button>
 							)}
 						</>
@@ -77,7 +85,7 @@ export function CartSheet() {
 					/>
 				) : (
 					<div className="space-y-3">
-						{!storeOpen ? (
+						{!isStoreLoading && !storeOpen ? (
 							<Alert tone="warning" title="Koperasi sedang tutup">
 								Kamu bisa menyiapkan keranjang, checkout dibuka saat koperasi buka lagi.
 							</Alert>

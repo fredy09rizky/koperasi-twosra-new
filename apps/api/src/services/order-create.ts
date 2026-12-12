@@ -238,7 +238,15 @@ export async function createOrder(params: CreateOrderParams): Promise<CreateOrde
 		});
 
 		if (failedItems.length > 0) {
-			await db.prepare('DELETE FROM orders WHERE id = ?').bind(orderId).run();
+			try {
+				await db.prepare('DELETE FROM orders WHERE id = ?').bind(orderId).run();
+			} catch (error) {
+				// Pesanan + reservasi parsial akan kedaluwarsa sendiri lewat cron bila gagal dihapus.
+				logger.error('Gagal membatalkan pesanan setelah reservasi gagal', {
+					orderId,
+					error: error instanceof Error ? error.message : String(error)
+				});
+			}
 			logger.warn('Reservasi stok gagal, pesanan dibatalkan', { orderId, failedItems });
 			return {
 				ok: false,

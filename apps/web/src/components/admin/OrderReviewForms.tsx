@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
-import { approvePaymentSchema, rejectPaymentSchema, toFieldErrors } from '@koperasi/shared';
+import { approvePaymentSchema, formatRupiah, rejectPaymentSchema, toFieldErrors } from '@koperasi/shared';
 import type { AdminOrderDetailDto } from '@koperasi/shared';
 import { ApiError, api } from '../../lib/api';
 import { queryKeys } from '../../lib/query';
@@ -92,7 +92,7 @@ export function ApproveForm({ order, disabled = false }: { order: AdminOrderDeta
 			<Field
 				htmlFor="verified-amount"
 				label="Nominal diterima"
-				hint={`Tagihan ${order.total_amount.toLocaleString('id-ID')} rupiah`}
+				hint={`Tagihan ${formatRupiah(order.total_amount)}`}
 				error={errors['verified_amount']}
 			>
 				<Input

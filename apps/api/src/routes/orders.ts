@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { createOrderSchema, toFieldErrors } from '@koperasi/shared';
+import { LIMITS, createOrderSchema, toFieldErrors } from '@koperasi/shared';
 import type { AppEnv } from '../types';
 import { fail, ok, readJson } from '../lib/http';
 import { enforceRateLimit } from '../lib/rate-limit';
@@ -58,6 +58,21 @@ orderRoutes.get('/orders/:lookupToken', async (c) => {
 orderRoutes.post('/orders/:lookupToken/proof', async (c) => {
 	const limited = await enforceRateLimit(c, 'proof-upload');
 	if (limited) return limited;
+
+	// Tolak body terlalu besar sebelum multipart diparse (hemat memori isolate).
+	const declaredLength = Number(c.req.header('content-length') ?? 0);
+	if (Number.isFinite(declaredLength) && declaredLength > LIMITS.PROOF_MAX_BYTES + 512 * 1024) {
+		return fail(
+			c,
+			413,
+			'PROOF_INVALID',
+			`Ukuran file maksimal ${Math.round(LIMITS.PROOF_MAX_BYTES / (1024 * 1024))} MB.`
+		);
+	}
+	const contentType = String(c.req.header('content-type') ?? '').toLowerCase();
+	if (!contentType.includes('multipart/form-data')) {
+		return fail(c, 422, 'PROOF_REQUIRED', 'Unggah file bukti dengan form multipart field "proof".');
+	}
 
 	const form = await readFormData(c);
 	if (!form) return fail(c, 422, 'PROOF_REQUIRED', 'Unggah file bukti dengan field "proof".');

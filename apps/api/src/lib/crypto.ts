@@ -142,3 +142,19 @@ export function maskSecret(value: string): string {
 	if (text.length <= 8) return '***';
 	return `${text.slice(0, 4)}...${text.slice(-4)}`;
 }
+
+/** Bandingkan dua string rahasia tanpa membocorkan waktu eksekusi. */
+export function timingSafeEqualText(a: string, b: string): boolean {
+	const encoder = new TextEncoder();
+	const left = encoder.encode(String(a ?? ''));
+	const right = encoder.encode(String(b ?? ''));
+	// Panjang berbeda tetap dibandingkan dengan buffer berukuran sama agar tidak
+	// langsung berhenti pada perbedaan panjang.
+	const length = Math.max(left.length, right.length);
+	const paddedLeft = new Uint8Array(length);
+	const paddedRight = new Uint8Array(length);
+	paddedLeft.set(left);
+	paddedRight.set(right);
+	const equal = timingSafeEqual(paddedLeft, paddedRight);
+	return equal && left.length === right.length;
+}

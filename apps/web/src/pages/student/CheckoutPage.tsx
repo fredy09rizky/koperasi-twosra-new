@@ -10,6 +10,7 @@ import {
 	addDaysIsoDate,
 	createOrderSchema,
 	diffIsoDays,
+	formatRupiah,
 	formatWibDate,
 	toFieldErrors,
 	todayWib
@@ -103,6 +104,7 @@ export function CheckoutPage() {
 
 	const {
 		data: store,
+		isLoading: isStoreLoading,
 		isError: storeError,
 		refetch: refetchStore
 	} = useQuery({
@@ -256,13 +258,16 @@ export function CheckoutPage() {
 		);
 	}
 
-	const submitDisabledReason = !storeOpen
-		? storeError
-			? 'Status toko belum pasti. Muat ulang halaman.'
-			: 'Koperasi sedang tutup.'
-		: belowMinimum
-			? `Minimal pesanan Rp${LIMITS.MIN_ORDER_TOTAL.toLocaleString('id-ID')} sebelum kode unik.`
-			: null;
+	// Selama status toko belum diketahui, jangan tampilkan "tutup" atau aktifkan tombol.
+	const submitDisabledReason = isStoreLoading
+		? 'Memuat status toko…'
+		: !storeOpen
+			? storeError
+				? 'Status toko belum pasti. Muat ulang halaman.'
+				: 'Koperasi sedang tutup.'
+			: belowMinimum
+				? `Minimal pesanan ${formatRupiah(LIMITS.MIN_ORDER_TOTAL)} sebelum kode unik.`
+				: null;
 
 	return (
 		<div className="container-page py-5 sm:py-7">
@@ -273,7 +278,11 @@ export function CheckoutPage() {
 			/>
 			<Stepper steps={STEPS} current={1} />
 
-			{!storeOpen ? (
+			{isStoreLoading ? (
+				<Alert tone="info" title="Memuat status toko…" className="mt-4">
+					Sedang memeriksa apakah koperasi menerima pesanan.
+				</Alert>
+			) : !storeOpen ? (
 				<Alert
 					tone="warning"
 					title={storeError ? 'Status toko belum bisa dimuat' : 'Koperasi sedang tutup'}
@@ -478,8 +487,7 @@ export function CheckoutPage() {
 					</Alert>
 					{belowMinimum ? (
 						<Alert tone="warning" className="mt-3" title="Subtotal belum cukup">
-							Minimal pesanan Rp{LIMITS.MIN_ORDER_TOTAL.toLocaleString('id-ID')} sebelum kode
-							unik.
+							Minimal pesanan {formatRupiah(LIMITS.MIN_ORDER_TOTAL)} sebelum kode unik.
 						</Alert>
 					) : null}
 					<p className="mt-3 flex items-center gap-1.5 text-xs text-text-muted">

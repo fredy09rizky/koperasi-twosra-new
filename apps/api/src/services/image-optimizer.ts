@@ -11,6 +11,8 @@ const MIN_QUALITY = 35;
 const MAX_QUALITY = 90;
 const FETCH_TIMEOUT_MS = 8_000;
 const ALLOWED_FITS = new Set(['cover', 'contain', 'scale-down']);
+/** Hanya gambar raster yang boleh dipantulkan dari origin sendiri (bukan SVG). */
+const OPTIMIZED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export type OptimizeOutcome =
 	{ ok: true; response: Response } | { ok: false; status: ApiStatus; message: string };
@@ -177,6 +179,9 @@ export async function optimizeImage(params: OptimizeParams): Promise<OptimizeOut
 	const contentType = String(response.headers.get('content-type') ?? '').toLowerCase();
 	if (!contentType.startsWith('image/')) {
 		return { ok: false, status: 415, message: 'Sumber URL bukan file gambar.' };
+	}
+	if (!OPTIMIZED_MIME_TYPES.has(contentType.split(';')[0]?.trim() ?? '')) {
+		return { ok: false, status: 415, message: 'Sumber gambar harus JPG, PNG, atau WebP.' };
 	}
 
 	const body = await readBodyCapped(response, IMAGE_OPTIMIZE_MAX_SOURCE_BYTES);

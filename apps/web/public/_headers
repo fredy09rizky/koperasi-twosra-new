@@ -1,0 +1,25 @@
+# Header keamanan untuk dokumen HTML & aset statis yang dilayani Cloudflare Assets.
+# Route /api/* sudah menambahkan header sendiri dari Worker (apps/api/src/index.ts).
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src 'self'; form-action 'self'; manifest-src 'self'
+
+# Aset ber-hash dari Vite aman di-cache selamanya.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Gambar & suara publik berubah jarang; cache sedang + revalidasi.
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/sounds/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# index.html tidak boleh di-cache agar deploy baru langsung terpakai.
+/
+  Cache-Control: no-cache

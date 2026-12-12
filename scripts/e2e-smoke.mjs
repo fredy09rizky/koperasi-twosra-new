@@ -408,7 +408,7 @@ async function main() {
 	console.log(
 		`Environment: ${health}. Pesanan uji yang dibuat: ${orderId} (${productCode}, ${totalAmount}).`
 	);
-	if (!arg('keep', false)) console.log('Pesanan uji TIDAK dihapus otomatis (tidak ada endpoint hapus).');
+	console.log('Pesanan uji TIDAK dihapus otomatis (tidak ada endpoint hapus).');
 	console.log('');
 	process.exit(failed > 0 ? 1 : 0);
 }

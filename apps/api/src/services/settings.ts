@@ -9,7 +9,7 @@ import { convertToDynamic, parseQris, renderQrSvg, validateQris } from '@koperas
 import type { Bindings } from '../types';
 import { appNameOf } from '../lib/env';
 import { nowSql } from '../lib/time';
-import { insertAuditLog } from '../db/audit';
+import { insertAuditLogSafe } from '../db/audit';
 import {
 	getSettings,
 	setQrisImageKey,
@@ -140,7 +140,7 @@ export async function saveSettings(params: SaveSettingsParams): Promise<ServiceR
 	if (merchantName !== undefined) patch.qris_merchant_name = merchantName;
 
 	await updateSettings(db, patch, actor, nowText);
-	await insertAuditLog(db, {
+	await insertAuditLogSafe(db, {
 		actor,
 		action: 'SETTINGS_UPDATE',
 		target: 'app_settings',
@@ -185,7 +185,7 @@ export async function uploadQrisImage(params: {
 	if (existing?.qris_image_key && existing.qris_image_key !== key) {
 		await bucket.delete(existing.qris_image_key).catch(() => undefined);
 	}
-	await insertAuditLog(db, {
+	await insertAuditLogSafe(db, {
 		actor,
 		action: 'QRIS_IMAGE_UPLOAD',
 		target: 'app_settings',
@@ -212,7 +212,7 @@ export async function removeQrisImage(params: {
 		await bucket.delete(existing.qris_image_key).catch(() => undefined);
 	}
 	await setQrisImageKey(db, null, actor, nowText);
-	await insertAuditLog(db, {
+	await insertAuditLogSafe(db, {
 		actor,
 		action: 'QRIS_IMAGE_DELETE',
 		target: 'app_settings',

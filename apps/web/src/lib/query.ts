@@ -22,7 +22,9 @@ export const queryClient = new QueryClient({
 			retry: shouldRetry
 		},
 		mutations: {
-			retry: shouldRetry
+			// Mutasi tidak idempoten (buat pesanan, unggah bukti). Retry otomatis bisa
+			// menghasilkan pesanan/unggahan ganda saat respons server hilang di jaringan.
+			retry: false
 		}
 	}
 });

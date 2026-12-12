@@ -53,17 +53,19 @@ export async function sweepExpiredReservations(db: D1Database, nowSql: string): 
 	return Number(result.meta.changes ?? 0);
 }
 
-/** Perpanjang reservasi RESERVED milik satu pesanan (setelah bukti diunggah). */
-export async function extendReservationsForOrder(
+/**
+ * Perpanjang reservasi RESERVED milik satu pesanan (setelah bukti diunggah).
+ * Dikembalikan sebagai statement agar ikut dalam batch yang sama dengan update
+ * `orders.expires_at`, sehingga stok tidak bisa lepas di antara dua tulisan.
+ */
+export function extendReservationsStmt(
 	db: D1Database,
 	orderId: string,
 	expiresAt: string
-): Promise<number> {
-	const result = await db
+): D1PreparedStatement {
+	return db
 		.prepare(`UPDATE stock_reservations SET expires_at = ? WHERE order_id = ? AND status = 'RESERVED'`)
-		.bind(expiresAt, orderId)
-		.run();
-	return Number(result.meta.changes ?? 0);
+		.bind(expiresAt, orderId);
 }
 
 /** Lepas reservasi saat pesanan dibatalkan; dijaga status order DIBATALKAN. */

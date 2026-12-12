@@ -44,12 +44,13 @@ Status pesanan: `MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, `DIBAYAR`, `DITOLA
 
 ### Siswa
 
-- katalog produk dengan stok tersedia real-time, pencarian, filter kategori, dan urutan harga
+- katalog produk dengan stok tersedia mendekati real-time (refetch saat tab kembali fokus),
+  pencarian, filter kategori, dan urutan harga
 - keranjang di `localStorage` (maks. 5 jenis barang, 20 unit per barang)
 - checkout dengan validasi server; total tidak pernah dipercaya dari browser
 - halaman pesanan: QRIS dinamis, rincian nominal + kode unik, hitung mundur, unggah/ganti bukti
 - lacak pesanan lewat kode pesanan, bukti pembayaran, dan struk PDF
-- halaman verifikasi publik lewat QR untuk membuktikan keabsahan struk
+- halaman verifikasi publik lewat tautan/URL untuk membuktikan keabsahan struk
 
 ### Admin
 
@@ -68,7 +69,9 @@ Status pesanan: `MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, `DIBAYAR`, `DITOLA
 - rate limit lintas isolate berbasis D1, CSRF Origin check, PBKDF2 + JWT HttpOnly cookie
 - validasi unggahan memakai MIME **dan** magic bytes; bukti bayar tidak pernah disajikan publik
 - notifikasi Telegram opsional (Order / Security / Admin), tidak pernah menggagalkan transaksi
-- structured logging, validasi environment saat request pertama
+- structured logging, validasi environment di setiap request `/api/*`
+- header keamanan berlapis: `/api/*` dari Worker; dokumen HTML & aset statis dari
+  `apps/web/public/_headers` (CSP, X-Frame-Options, HSTS, Permissions-Policy)
 
 ## Tampilan
 
@@ -105,12 +108,12 @@ terbaru) belum mendukung TypeScript 7. Detail di [`docs/TESTING.md`](docs/TESTIN
 .
 ├─ apps/
 │  ├─ api/                    Worker: Hono, D1, R2, cron, rate limit, Telegram
-│  └─ web/                    React 19 + Vite + Tailwind 4 (build ke apps/web/dist)
+│  └─ web/                    React 19 + Vite + Tailwind 4 (build ke apps/web/dist; _headers = header keamanan)
 ├─ packages/
 │  ├─ qris/                   parser, validator, konverter static→dynamic QRIS + render SVG
 │  └─ shared/                 status, batas nilai, skema zod, tipe DTO, format Rupiah/WIB
 ├─ migrations/                SQL D1: 0001_init.sql, 0002_seed_dev.sql
-├─ scripts/                   create-admin.mjs
+├─ scripts/                   create-admin.mjs, e2e-smoke.mjs
 ├─ docs/                      API.md, TESTING.md, ai/*
 ├─ wrangler.jsonc             binding D1/R2 + assets + cron + compatibility_date
 ├─ WORKFLOW.md                sumber kebenaran alur bisnis
@@ -137,46 +140,49 @@ cp .dev.vars.example .dev.vars
 pnpm db:migrate:local
 pnpm db:seed:local
 
-# 4. Buat akun admin (cetak SQL, lalu jalankan)
-node scripts/create-admin.mjs admin "PasswordKuat123"
+# 4. Buat akun admin (password diminta lewat prompt, tidak tersimpan di shell history)
+node scripts/create-admin.mjs admin
 pnpm exec wrangler d1 execute koperasi_db --local --command "<SQL dari langkah 4>"
 
 # 5. Jalankan
-pnpm dev            # build frontend + wrangler dev  -> http://127.0.0.1:8787
+pnpm dev            # build frontend + wrangler dev  -> http://localhost:8787
 ```
 
 Untuk pengembangan frontend dengan HMR, jalankan dua terminal:
 
 ```bash
-pnpm dev:api        # Worker di http://127.0.0.1:8787
-pnpm dev:web        # Vite di http://127.0.0.1:5173 (proxy /api ke 8787)
+pnpm dev:api        # Worker di http://localhost:8787
+pnpm dev:web        # Vite di http://localhost:5173 (proxy /api ke 8787)
 ```
+
+Gunakan `http://localhost` (bukan `http://127.0.0.1`) saat login admin di browser lokal:
+cookie sesi ber-flag `Secure`, dan sebagian browser hanya menganggap `localhost` sebagai origin aman.
 
 URL penting:
 
 | Halaman       | URL                                 |
 | ------------- | ----------------------------------- |
-| Toko siswa    | `http://127.0.0.1:8787/`            |
-| Login admin   | `http://127.0.0.1:8787/admin/login` |
-| Lacak pesanan | `http://127.0.0.1:8787/lacak`       |
+| Toko siswa    | `http://localhost:8787/`            |
+| Login admin   | `http://localhost:8787/admin/login` |
+| Lacak pesanan | `http://localhost:8787/lacak`       |
 
 Sebelum bisa checkout, isi **string QRIS** di menu admin → Pengaturan. Tanpa string QRIS, checkout
 ditolak dengan `PAYMENT_NOT_CONFIGURED` (disengaja agar tidak ada pembayaran tanpa instruksi jelas).
 
 ## Environment Variables
 
-| Variable                  | Wajib | Fungsi                                                  |
-| ------------------------- | ----- | ------------------------------------------------------- |
-| `JWT_SECRET`              | ya    | secret JWT sesi admin, minimal 32 karakter              |
-| `ENVIRONMENT`             | ya    | `development` atau `production`                         |
-| `APP_NAME`                | tidak | nama yang ditampilkan di UI (default `Koperasi TWOSRA`) |
-| `TELEGRAM_BOT_TOKEN`      | tidak | token bot notifikasi                                    |
-| `TELEGRAM_CHAT_ID`        | tidak | chat/group tujuan notifikasi                            |
-| `TELEGRAM_TOPIC_ORDER`    | tidak | thread topic pesanan                                    |
-| `TELEGRAM_TOPIC_SECURITY` | tidak | thread topic keamanan                                   |
-| `TELEGRAM_TOPIC_ADMIN`    | tidak | thread topic aktivitas admin                            |
-| `IMAGE_ALLOWED_DOMAINS`   | tidak | allowlist domain gambar eksternal untuk optimasi        |
-| `INTERNAL_WEBHOOK_KEY`    | tidak | key untuk pemanggil non-browser tanpa Origin            |
+| Variable                  | Wajib | Fungsi                                                   |
+| ------------------------- | ----- | -------------------------------------------------------- |
+| `JWT_SECRET`              | ya    | secret JWT sesi admin, minimal 32 karakter               |
+| `ENVIRONMENT`             | ya    | `development` atau `production` (`test` untuk unit test) |
+| `APP_NAME`                | tidak | nama yang ditampilkan di UI (default `Koperasi TWOSRA`)  |
+| `TELEGRAM_BOT_TOKEN`      | tidak | token bot notifikasi                                     |
+| `TELEGRAM_CHAT_ID`        | tidak | chat/group tujuan notifikasi                             |
+| `TELEGRAM_TOPIC_ORDER`    | tidak | thread topic pesanan                                     |
+| `TELEGRAM_TOPIC_SECURITY` | tidak | thread topic keamanan                                    |
+| `TELEGRAM_TOPIC_ADMIN`    | tidak | thread topic aktivitas admin                             |
+| `IMAGE_ALLOWED_DOMAINS`   | tidak | allowlist domain gambar eksternal untuk optimasi         |
+| `INTERNAL_WEBHOOK_KEY`    | tidak | key untuk pemanggil non-browser tanpa Origin             |
 
 Salin `.dev.vars.example` → `.dev.vars` untuk lokal. Untuk production, gunakan
 `wrangler secret put` — lihat [`DEPLOY.md`](DEPLOY.md).
@@ -185,10 +191,12 @@ Salin `.dev.vars.example` → `.dev.vars` untuk lokal. Untuk production, gunakan
 
 Kontrak lengkap: [`docs/API.md`](docs/API.md). Ringkasnya:
 
-- publik: `GET /api/health`, `/api/products`, `/api/store`, `/api/verify/:token`, `/api/files/*`
+- publik: `GET /api/health`, `/api/products`, `/api/store`, `/api/verify/:token`, `/api/files/*`,
+  `/api/image-optimize`
 - siswa: `POST /api/orders`, `GET /api/orders/:token`, `POST /api/orders/:token/proof`, `/cancel`
 - admin: `/api/admin/login|logout|session|password`, `/api/admin/orders*`, `/api/admin/products*`,
-  `/api/admin/settings*`, `/api/admin/stats`, `/api/admin/orders/export.csv`
+  `/api/admin/settings*`, `/api/admin/stats`, `/api/admin/orders/export.csv`,
+  `/api/admin/image-policy`
 
 ## Testing & QA
 
@@ -207,11 +215,11 @@ Checklist manual (alur siswa + admin end-to-end) ada di [`docs/TESTING.md`](docs
 Production setup lengkap ada di [`DEPLOY.md`](DEPLOY.md). Ringkasnya:
 
 ```bash
-wrangler login
-wrangler d1 create koperasi_db          # salin database_id ke wrangler.jsonc
-wrangler r2 bucket create koperasi-media
-wrangler d1 execute koperasi_db --remote --file=migrations/0001_init.sql
-wrangler secret put JWT_SECRET
+pnpm exec wrangler login
+pnpm exec wrangler d1 create koperasi_db          # salin database_id ke wrangler.jsonc
+pnpm exec wrangler r2 bucket create koperasi-media
+pnpm exec wrangler d1 execute koperasi_db --remote --file=migrations/0001_init.sql
+pnpm exec wrangler secret put JWT_SECRET
 # set secret Telegram bila dipakai
 pnpm deploy                             # build frontend + wrangler deploy
 ```
@@ -224,6 +232,7 @@ pnpm deploy                             # build frontend + wrangler deploy
 | [`docs/API.md`](docs/API.md)                     | kontrak REST, DTO, rate limit, aturan keamanan           |
 | [`DEPLOY.md`](DEPLOY.md)                         | setup production, secret, migrasi DB, operasional        |
 | [`DESIGN.md`](DESIGN.md)                         | sistem desain, token warna/tipe, komponen, aksesibilitas |
+| [`SECURITY.md`](SECURITY.md)                     | model ancaman, kontrol keamanan, checklist go-live       |
 | [`MIGRATION.md`](MIGRATION.md)                   | perbandingan v1 (Pakasir) vs v2 (verifikasi manual)      |
 | [`docs/TESTING.md`](docs/TESTING.md)             | perintah uji, checklist manual, matriks regresi          |
 | [`docs/ai/START_HERE.md`](docs/ai/START_HERE.md) | orientasi cepat untuk AI agent                           |

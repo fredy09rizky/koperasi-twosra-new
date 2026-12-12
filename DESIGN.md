@@ -57,7 +57,7 @@ Semua komponen **hanya** memakai token semantik. Jangan menulis warna/ukuran lep
 | `--color-text`              | `#15180f`                   | teks utama                             |
 | `--color-text-muted`        | `#5d6355`                   | teks sekunder                          |
 | `--color-success` / `-soft` | `#1b7a4b` / `#e7f4ec`       | `DIBAYAR`, sukses                      |
-| `--color-warning` / `-soft` | `#a96a00` / `#fbf0d6`       | `MENUNGGU_PEMBAYARAN`                  |
+| `--color-warning` / `-soft` | `#8f5a00` / `#fbf0d6`       | `MENUNGGU_PEMBAYARAN`                  |
 | `--color-danger` / `-soft`  | `#b3261e` / `#fbeae8`       | `DITOLAK`, error                       |
 | `--color-info` / `-soft`    | `#2e6b9e` / `#e7f1f8`       | `MENUNGGU_VERIFIKASI`                  |
 | `--chart-1..4`              | hijau, kuning, biru, zaitun | grafik (dipisah dari aksen UI)         |

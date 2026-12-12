@@ -24,10 +24,15 @@ export function useCountdown(target: string | null): { label: string; isExpired:
 	const [remaining, setRemaining] = useState(() => remainingMs(target));
 
 	useEffect(() => {
-		setRemaining(remainingMs(target));
-		if (!target) return;
+		const initial = remainingMs(target);
+		setRemaining(initial);
+		// Jangan pasang interval bila target kosong atau sudah habis.
+		if (!target || initial <= 0) return;
 		const interval = window.setInterval(() => {
-			setRemaining(remainingMs(target));
+			const next = remainingMs(target);
+			setRemaining(next);
+			// Hentikan interval saat habis agar tidak re-render tiap detik selamanya.
+			if (next <= 0) window.clearInterval(interval);
 		}, 1000);
 		return () => window.clearInterval(interval);
 	}, [target]);

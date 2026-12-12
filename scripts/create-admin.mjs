@@ -5,6 +5,7 @@
  * Pemakaian:
  *   node scripts/create-admin.mjs <username> <password>
  *   node scripts/create-admin.mjs <username> <password> --json
+ *   node scripts/create-admin.mjs <username>            (password dibaca dari stdin)
  *
  * Output default: satu statement SQL `INSERT OR REPLACE` siap dijalankan:
  *   npx wrangler d1 execute koperasi_db --remote --command "<output>"
@@ -61,7 +62,54 @@ function validatePassword(password) {
 }
 
 function printUsage() {
-	console.error('Pemakaian: node scripts/create-admin.mjs <username> <password> [--json]');
+	console.error('Pemakaian: node scripts/create-admin.mjs <username> [password] [--json]');
+	console.error('Bila password tidak ditulis di argumen, nilainya dibaca dari stdin');
+	console.error('(atau dari env KOPERASI_ADMIN_PASSWORD) agar tidak tersimpan di shell history.');
+}
+
+/** Baca seluruh stdin; dipakai agar password tidak wajib tampil di argumen CLI. */
+function readStdin() {
+	return new Promise((resolve) => {
+		let data = '';
+		process.stdin.setEncoding('utf8');
+		process.stdin.on('data', (chunk) => {
+			data += chunk;
+		});
+		process.stdin.on('end', () => resolve(data));
+	});
+}
+
+/** Prompt password tanpa menampilkan karakter (TTY interaktif). */
+function promptHidden(label) {
+	return new Promise((resolve) => {
+		process.stdout.write(label);
+		const stdin = process.stdin;
+		stdin.setRawMode(true);
+		stdin.resume();
+		let value = '';
+		const onData = (buffer) => {
+			for (const char of buffer.toString('utf8')) {
+				if (char === '\r' || char === '\n') {
+					stdin.setRawMode(false);
+					stdin.pause();
+					stdin.removeListener('data', onData);
+					process.stdout.write('\n');
+					resolve(value);
+					return;
+				}
+				if (char === '\u0003') {
+					process.stdout.write('\n');
+					process.exit(1);
+				}
+				if (char === '\u007f' || char === '\b') {
+					value = value.slice(0, -1);
+					continue;
+				}
+				value += char;
+			}
+		};
+		stdin.on('data', onData);
+	});
 }
 
 async function main() {
@@ -69,14 +117,24 @@ async function main() {
 	const jsonOnly = args.includes('--json');
 	const positional = args.filter((arg) => arg !== '--json');
 
-	if (positional.length !== 2) {
+	if (positional.length < 1 || positional.length > 2) {
 		printUsage();
 		process.exit(1);
 	}
 
 	const [rawUsername, rawPassword] = positional;
 	const username = String(rawUsername ?? '').trim();
-	const password = String(rawPassword ?? '');
+	let password = String(rawPassword ?? '');
+	if (!password) {
+		const envPassword = String(process.env.KOPERASI_ADMIN_PASSWORD ?? '');
+		if (envPassword) {
+			password = envPassword;
+		} else if (process.stdin.isTTY) {
+			password = await promptHidden('Password admin: ');
+		} else {
+			password = String(await readStdin()).split(/\r?\n/)[0] ?? '';
+		}
+	}
 
 	if (!username) {
 		console.error('Username wajib diisi.');
@@ -84,6 +142,10 @@ async function main() {
 	}
 	if (username.length > 60) {
 		console.error('Username maksimal 60 karakter.');
+		process.exit(1);
+	}
+	if (!password) {
+		console.error('Password wajib diisi (argumen, stdin, atau env KOPERASI_ADMIN_PASSWORD).');
 		process.exit(1);
 	}
 	try {

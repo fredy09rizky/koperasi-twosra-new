@@ -5,16 +5,6 @@ export function Skeleton({ className }: { className?: string }) {
 	return <div aria-hidden="true" className={cn('animate-pulse rounded-md bg-surface-muted', className)} />;
 }
 
-export function SkeletonText({ lines = 3, className }: { lines?: number; className?: string }) {
-	return (
-		<div className={cn('space-y-2', className)}>
-			{Array.from({ length: lines }, (_, index) => (
-				<Skeleton key={index} className={cn('h-3', index === lines - 1 ? 'w-2/3' : 'w-full')} />
-			))}
-		</div>
-	);
-}
-
 /** Skeleton grid katalog (2/3/4 kolom sesuai breakpoint). */
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
 	return (
