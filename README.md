@@ -58,6 +58,7 @@ Status pesanan: `MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, `DIBAYAR`, `DITOLA
 - antrean verifikasi pembayaran: lihat bukti, cocokkan nominal, setujui/tolak dengan alasan
 - penandaan pengambilan barang satu arah `BELUM_DIAMBIL → SUDAH_DIAMBIL`
 - CRUD produk + unggah gambar ke R2
+- gambar produk eksternal (allowlist domain) dioptimasi server lewat `/api/image-optimize`
 - statistik dari pesanan **DIBAYAR saja**: pendapatan, jumlah pesanan, produk terlaris, tren harian
 - ekspor CSV (ramah Excel) dan laporan PDF
 - pengaturan toko buka/tutup, string QRIS + validasi & pratinjau QR, foto QRIS, nomor WA admin
@@ -66,7 +67,8 @@ Status pesanan: `MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, `DIBAYAR`, `DITOLA
 
 - Hono 5 di Cloudflare Workers, D1 (data), R2 (media), cron 10 menit untuk kedaluwarsa & reservasi
 - reservasi stok anti-oversell dengan guard SQL, kode unik anti-tabrakan lewat index unik parsial
-- rate limit lintas isolate berbasis D1, CSRF Origin check, PBKDF2 + JWT HttpOnly cookie
+- rate limit lintas isolate berbasis D1 (tulis per IP, baca per IP+token), CSRF Origin check,
+  PBKDF2 + JWT HttpOnly cookie
 - validasi unggahan memakai MIME **dan** magic bytes; bukti bayar tidak pernah disajikan publik
 - notifikasi Telegram opsional (Order / Security / Admin), tidak pernah menggagalkan transaksi
 - structured logging, validasi environment di setiap request `/api/*`
@@ -182,7 +184,6 @@ ditolak dengan `PAYMENT_NOT_CONFIGURED` (disengaja agar tidak ada pembayaran tan
 | `TELEGRAM_TOPIC_SECURITY` | tidak | thread topic keamanan                                    |
 | `TELEGRAM_TOPIC_ADMIN`    | tidak | thread topic aktivitas admin                             |
 | `IMAGE_ALLOWED_DOMAINS`   | tidak | allowlist domain gambar eksternal untuk optimasi         |
-| `INTERNAL_WEBHOOK_KEY`    | tidak | key untuk pemanggil non-browser tanpa Origin             |
 
 Salin `.dev.vars.example` → `.dev.vars` untuk lokal. Untuk production, gunakan
 `wrangler secret put` — lihat [`DEPLOY.md`](DEPLOY.md).
@@ -207,6 +208,9 @@ pnpm lint
 pnpm format:check
 pnpm build              # build frontend (wajib sukses sebelum deploy)
 ```
+
+CI GitHub Actions (`.github/workflows/ci.yml`) menjalankan gate yang sama pada setiap push ke
+`main` dan pull request.
 
 Checklist manual (alur siswa + admin end-to-end) ada di [`docs/TESTING.md`](docs/TESTING.md).
 

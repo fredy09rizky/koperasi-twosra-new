@@ -42,7 +42,8 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 - Maksimal 5 unggahan per pesanan.
 - Hash duplikat antar pesanan memicu sinyal Telegram Security.
 - Objek bukti **tidak** dihapus otomatis oleh cron; atur R2 Object Lifecycle untuk retensi
-  (lihat [`DEPLOY.md`](DEPLOY.md) §10) — kebijakan retensi masih menunggu keputusan pengurus.
+  (diputuskan: 180 hari; perintah `wrangler r2 bucket lifecycle add` ada di
+  [`DEPLOY.md`](DEPLOY.md) §10).
 
 ### Sesi admin
 
@@ -55,11 +56,12 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 
 ### Permukaan HTTP
 
-- CSRF: semua `POST/PUT/DELETE` wajib punya `Origin`/`Referer` yang sah, atau `x-internal-key`
-  yang cocok dengan `INTERNAL_WEBHOOK_KEY` (dibandingkan constant-time; kosongkan secret bila tidak
-  ada pemanggil server-to-server).
-- Rate limit per IP (D1 fixed window): login 8/15 menit, buat pesanan 10/10 menit,
-  unggah bukti 8/10 menit. Respons `429` menyertakan header `Retry-After` + `retry_after_seconds`.
+- CSRF: semua `POST/PUT/DELETE` wajib punya `Origin`/`Referer` yang sah. Tidak ada bypass header —
+  cron berjalan lewat scheduler Worker, bukan HTTP.
+- Rate limit berbasis D1 fixed window: endpoint tulis/administratif per IP (buat pesanan 60/10 menit,
+  unggah bukti 30/10 menit, login 8/15 menit); endpoint baca per **IP + token pesanan**
+  (120/10 menit) agar siswa di balik NAT sekolah tidak saling mengunci.
+  Respons `429` menyertakan header `Retry-After` + `retry_after_seconds`.
 - Respons JSON `/api/*` diberi `Cache-Control: no-store` (kecuali aset `/api/files/*` dan
   `/api/image-optimize` yang mengatur cache sendiri).
 - Header: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`.
@@ -83,11 +85,10 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 
 ### Batasan yang Diketahui (menunggu keputusan)
 
-- Rate limit memakai kunci per IP. Di jaringan sekolah yang memakai satu NAT, banyak siswa berbagi
-  satu kuota; sebaliknya prefix IPv6 bisa dirotasi. Peningkatan kebijakan limit (mis. kunci per
-  token pesanan + ceiling per IP) belum diputuskan.
+- Rate limit endpoint tulis masih per IP; di jaringan sekolah satu NAT, kuota checkout dibagi
+  bersama (60/10 menit) dan prefix IPv6 bisa dirotasi. Endpoint baca sudah memakai kunci
+  IP+token sehingga antrean baca tidak saling mengunci.
 - Belum ada lockout per akun admin; brute force terdistribusi hanya tertahan rate limit per IP.
-- `x-internal-key` adalah jalur bypass CSRF yang saat ini tidak dipakai route mana pun.
 
 ## 3. Yang Sengaja Tidak Dilakukan
 
@@ -96,7 +97,8 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 - **Tidak ada enkripsi data at-rest khusus** — D1 & R2 sudah terenkripsi di sisi Cloudflare.
 - **Tidak ada audit forensik per-request** penuh; hanya `audit_logs` untuk aksi admin penting.
 - **Tidak ada refund otomatis**; keputusan refund adalah kebijakan manusia.
-- **Tidak ada pembersihan otomatis objek bukti di R2**; gunakan Object Lifecycle.
+- **Tidak ada pembersihan objek bukti dari kode aplikasi**; retensi diatur lewat R2 Object
+  Lifecycle (180 hari, lihat `DEPLOY.md` §10).
 
 ## 4. Checklist Sebelum Go-Live
 
@@ -108,7 +110,9 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 - [ ] `ENVIRONMENT=production`
 - [ ] secret v1 (`PAKASIR_*`) sudah dihapus dari Cloudflare
 - [ ] CORS tidak dikonfigurasi (UI & API satu origin); jangan memisahkan frontend ke domain lain
-- [ ] lifecycle R2 untuk bukti bayar sudah diputuskan/diatur
+- [ ] lifecycle R2 `proofs/` 180 hari sudah dipasang
+      (`wrangler r2 bucket lifecycle add koperasi-media proofs-180d "proofs/" --expire-days 180`)
+- [ ] CI GitHub Actions (`.github/workflows/ci.yml`) hijau pada commit yang di-deploy
 - [ ] seluruh item checklist keamanan di [`docs/TESTING.md`](docs/TESTING.md) §6 lulus
 - [ ] backup D1 awal dibuat
 

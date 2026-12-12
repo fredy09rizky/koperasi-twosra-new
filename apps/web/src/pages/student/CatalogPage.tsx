@@ -12,6 +12,7 @@ import { Alert } from '../../components/ui/Alert';
 import { Button, buttonClass } from '../../components/ui/Button';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { Money } from '../../components/ui/Money';
+import { ProductImage } from '../../components/ui/ProductImage';
 import { ProductGridSkeleton } from '../../components/ui/Skeleton';
 
 type SortKey = 'newest' | 'oldest' | 'name_asc' | 'price_asc' | 'price_desc' | 'stock_desc';
@@ -323,13 +324,11 @@ function ProductCard({ product }: { product: ProductDto }) {
 		<li className="flex flex-col rounded-card border border-border bg-surface p-2.5">
 			<div className="relative aspect-square w-full overflow-hidden rounded-control border border-border bg-surface-muted">
 				{product.image_url ? (
-					<img
+					<ProductImage
 						src={product.image_url}
 						alt={`Foto ${product.name}`}
 						width={400}
 						height={400}
-						loading="lazy"
-						decoding="async"
 						className="h-full w-full object-cover"
 					/>
 				) : (

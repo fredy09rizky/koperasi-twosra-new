@@ -56,6 +56,8 @@ pnpm dev                       # butuh .dev.vars + database lokal
 pnpm db:migrate:local && pnpm db:seed:local
 ```
 
+Gate yang sama juga dijalankan CI (`.github/workflows/ci.yml`) pada push `main` dan pull request.
+
 ## 6. Baca Selanjutnya
 
 - `docs/ai/CURRENT_STATE.md` — status, area sensitif, gap yang diketahui
@@ -69,6 +71,8 @@ pnpm db:migrate:local && pnpm db:seed:local
 - jangan menambahkan gateway pembayaran;
 - jangan membuat bukti bayar dapat diakses publik;
 - jangan menghapus CSRF, rate limit, magic-byte check, atau session check;
+- jangan menambah bypass CSRF berbasis header/secret (tidak ada pemanggil non-browser);
+- jangan menghapus/menonaktifkan `.github/workflows/ci.yml`;
 - jangan menghapus/melonggarkan `apps/web/public/_headers` (CSP & header dokumen HTML);
 - jangan memberi cache publik pada respons `/api/*` berisi data pesanan (`no-store` sudah dipasang);
 - jangan melonggarkan `createOrderSchema` (strict) atau mengaktifkan retry otomatis pada mutasi;

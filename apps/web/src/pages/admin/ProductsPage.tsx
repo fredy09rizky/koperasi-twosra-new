@@ -14,6 +14,7 @@ import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { IconButton } from '../../components/ui/IconButton';
 import { Money } from '../../components/ui/Money';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { ProductImage } from '../../components/ui/ProductImage';
 import { TableSkeleton } from '../../components/ui/Skeleton';
 import { Table, TBody, TD, TH, THead, TR } from '../../components/ui/Table';
 import { ProductFormModal } from '../../components/admin/ProductFormModal';
@@ -331,12 +332,11 @@ function ProductThumb({ product }: { product: ProductDto }) {
 	return (
 		<div className="h-10 w-10 shrink-0 overflow-hidden rounded-control border border-border bg-surface-muted">
 			{product.image_url ? (
-				<img
+				<ProductImage
 					src={product.image_url}
 					alt=""
 					width={40}
 					height={40}
-					loading="lazy"
 					className="h-full w-full object-cover"
 				/>
 			) : (

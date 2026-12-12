@@ -144,9 +144,9 @@ mutasi rekening/QRIS.
 5. Nominal `DITOLAK` **tetap dihitung** sebagai pesanan aktif saat alokasi kode unik sampai
    `expires_at` (stok juga masih ditahan). Jaminannya berlapis: query aplikasi menghitung
    `MENUNGGU_PEMBAYARAN` + `MENUNGGU_VERIFIKASI` + `DITOLAK`, sedangkan partial unique index
-   hanya berlaku untuk dua status pertama. Perluasan index ke `DITOLAK` menunggu keputusan dan
-   migration `0003`. Nominal benar-benar bebas setelah `DIBAYAR`/`KEDALUWARSA`/`DIBATALKAN`,
-   atau setelah `DITOLAK` berubah menjadi `KEDALUWARSA`.
+   hanya berlaku untuk dua status pertama. Perluasan index ke `DITOLAK` **diputuskan tidak dibuat**
+   (tanpa migration `0003`); jaminannya dikunci test `orders-query.test.ts`. Nominal benar-benar bebas
+   setelah `DIBAYAR`/`KEDALUWARSA`/`DIBATALKAN`, atau setelah `DITOLAK` berubah menjadi `KEDALUWARSA`.
 
 ## 7. Model Reservasi Stok
 
@@ -209,8 +209,12 @@ Catatan: pesanan `DIBAYAR` **tidak pernah** kedaluwarsa. Yang kedaluwarsa hanya 
 - Harga dan total selalu dihitung ulang dari database. Field asing dari browser (mis. `total`)
   ditolak `422 VALIDATION_ERROR` karena `createOrderSchema` bersifat **strict**.
 - Bukti bayar hanya bisa diakses lewat token pesanan atau sesi admin; prefix R2 `proofs/` tidak publik.
-- Semua request mutating melewati cek `Origin`/`Referer` (CSRF).
-- Rate limit per IP pada login, buat pesanan, dan unggah bukti.
+- Semua request mutating melewati cek `Origin`/`Referer` (CSRF); **tidak ada bypass** header/secret,
+  karena satu-satunya pemanggil mutating adalah browser UI sendiri.
+- Rate limit dibedakan menurut risiko: endpoint tulis/administratif per IP (`order-create` 60/10
+  menit, `proof-upload` 30/10 menit, login 8/15 menit, `admin-mutate` 240/10 menit), sedangkan
+  endpoint baca per **IP + token** (`order-read`/`verify-read` 120/10 menit) supaya siswa di balik
+  satu NAT/Wi-Fi sekolah tidak saling mengunci; `image-optimize` 60/10 menit per IP.
 - Login gagal memakai pesan seragam agar tidak membocorkan username.
 - Token (`lookup_token`, `verification_token`) dimask di log.
 - Unggahan divalidasi MIME + magic bytes + batas ukuran.

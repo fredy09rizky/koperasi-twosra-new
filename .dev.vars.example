@@ -15,10 +15,6 @@ APP_NAME=Koperasi TWOSRA
 # Buat nilai acak: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 JWT_SECRET=ganti-dengan-secret-acak-minimal-32-karakter-untuk-development
 
-# Key internal untuk caller server-to-server (webhook/cron) yang tidak punya Origin.
-# Opsional di development, wajib di production bila ada pemanggil non-browser.
-INTERNAL_WEBHOOK_KEY=
-
 # Telegram (opsional untuk development; kosongkan bila tidak ingin notifikasi)
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=

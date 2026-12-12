@@ -1,6 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../types';
-import { timingSafeEqualText } from '../lib/crypto';
 import { fail } from '../lib/http';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -17,19 +16,12 @@ function safeOrigin(value: string | undefined): string | null {
 
 /**
  * CSRF berbasis Origin/Referer untuk semua request mutating.
- * Caller non-browser boleh memakai header `x-internal-key` yang cocok dengan
- * `INTERNAL_WEBHOOK_KEY`.
+ * Tidak ada bypass header: satu-satunya pemanggil mutating adalah browser UI sendiri
+ * (cron tidak memanggil HTTP, jadi tidak butuh pengecualian).
  */
 export function csrfMiddleware(): MiddlewareHandler<AppEnv> {
 	return async (c, next) => {
 		if (!MUTATING_METHODS.has(c.req.method)) {
-			await next();
-			return;
-		}
-
-		const internalKey = String(c.env.INTERNAL_WEBHOOK_KEY ?? '').trim();
-		const providedKey = String(c.req.header('x-internal-key') ?? '').trim();
-		if (internalKey.length > 0 && timingSafeEqualText(providedKey, internalKey)) {
 			await next();
 			return;
 		}

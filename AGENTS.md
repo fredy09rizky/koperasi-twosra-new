@@ -45,6 +45,9 @@ Jika dokumen saling bertentangan:
 - statistik hanya menghitung pesanan `DIBAYAR`.
 - sesi admin tunggal; ganti password mengakhiri semua sesi.
 - CSRF aktif untuk semua request mutating; cookie admin `SameSite=Strict`.
+- tidak ada bypass CSRF berbasis header; jangan menambahkannya kembali.
+- rate limit: endpoint tulis/administratif per IP (`order-create` 60/10m, `proof-upload` 30/10m),
+  endpoint baca per **IP + token** (`order-read`/`verify-read` 120/10m) agar NAT sekolah aman.
 - unggahan divalidasi MIME **dan** magic bytes.
 - header keamanan dokumen HTML/aset statis berasal dari `apps/web/public/_headers` (CSP,
   `X-Frame-Options: DENY`, HSTS). Jangan menghapus atau melonggarkannya tanpa analisis.
@@ -57,23 +60,24 @@ Jika dokumen saling bertentangan:
 
 ## 4. Routing Berdasarkan Domain
 
-| Domain                        | File utama                                                                                      |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| Kontrak API & tipe DTO        | `docs/API.md`, `packages/shared/src/api.ts`                                                     |
-| Aturan & batas bisnis         | `packages/shared/src/domain.ts`, `packages/shared/src/schemas.ts`                               |
-| Format Rupiah/WIB             | `packages/shared/src/format.ts`                                                                 |
-| Pembuatan pesanan & reservasi | `apps/api/src/services/order-create.ts`, `pricing.ts`, `unique-amount.ts`, `db/reservations.ts` |
-| Bukti bayar & unggahan        | `apps/api/src/services/proof.ts`, `lib/magic-bytes.ts`, `routes/orders.ts`                      |
-| Verifikasi admin              | `apps/api/src/services/admin-orders.ts`, `routes/admin.ts`                                      |
-| Autentikasi admin             | `apps/api/src/services/auth.ts`, `lib/crypto.ts`, `middleware/auth.ts`                          |
-| QRIS dinamis                  | `packages/qris/src/*`                                                                           |
-| Statistik & ekspor            | `apps/api/src/services/stats.ts`, `csv.ts`, `routes/admin.ts`                                   |
-| Cleanup & cron                | `apps/api/src/services/cleanup.ts`, `apps/api/src/index.ts`                                     |
-| Rate limit & CSRF             | `apps/api/src/lib/rate-limit.ts`, `middleware/csrf.ts`, `lib/constants.ts`                      |
-| Header keamanan dokumen       | `apps/web/public/_headers` (aset statis), `apps/api/src/index.ts` (API)                         |
-| UI siswa                      | `apps/web/src/pages/student/*`, `components/layout/StudentLayout.tsx`                           |
-| UI admin                      | `apps/web/src/pages/admin/*`, `components/layout/AdminLayout.tsx`                               |
-| Sistem desain                 | `apps/web/src/styles/*`, `apps/web/src/components/ui/*`, `DESIGN.md`                            |
+| Domain                        | File utama                                                                                                |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Kontrak API & tipe DTO        | `docs/API.md`, `packages/shared/src/api.ts`                                                               |
+| Aturan & batas bisnis         | `packages/shared/src/domain.ts`, `packages/shared/src/schemas.ts`                                         |
+| Format Rupiah/WIB             | `packages/shared/src/format.ts`                                                                           |
+| Pembuatan pesanan & reservasi | `apps/api/src/services/order-create.ts`, `pricing.ts`, `unique-amount.ts`, `db/reservations.ts`           |
+| Bukti bayar & unggahan        | `apps/api/src/services/proof.ts`, `lib/magic-bytes.ts`, `routes/orders.ts`                                |
+| Verifikasi admin              | `apps/api/src/services/admin-orders.ts`, `routes/admin.ts`                                                |
+| Autentikasi admin             | `apps/api/src/services/auth.ts`, `lib/crypto.ts`, `middleware/auth.ts`                                    |
+| QRIS dinamis                  | `packages/qris/src/*`                                                                                     |
+| Statistik & ekspor            | `apps/api/src/services/stats.ts`, `csv.ts`, `routes/admin.ts`                                             |
+| Cleanup & cron                | `apps/api/src/services/cleanup.ts`, `apps/api/src/index.ts`                                               |
+| Rate limit & CSRF             | `apps/api/src/lib/rate-limit.ts`, `middleware/csrf.ts`, `lib/constants.ts`                                |
+| Header keamanan dokumen       | `apps/web/public/_headers` (aset statis), `apps/api/src/index.ts` (API)                                   |
+| Optimasi gambar eksternal     | `apps/api/src/services/image-optimizer.ts`, `apps/web/src/lib/image.ts`, `components/ui/ProductImage.tsx` |
+| UI siswa                      | `apps/web/src/pages/student/*`, `components/layout/StudentLayout.tsx`                                     |
+| UI admin                      | `apps/web/src/pages/admin/*`, `components/layout/AdminLayout.tsx`                                         |
+| Sistem desain                 | `apps/web/src/styles/*`, `apps/web/src/components/ui/*`, `DESIGN.md`                                      |
 
 ## 5. Perintah Penting
 
@@ -112,7 +116,9 @@ Jika dokumen saling bertentangan:
 - Jangan menghapus validasi keamanan (CSRF, rate limit, magic bytes, session check) saat refactor UI.
 - Jangan menghapus/melonggarkan CSP dan header di `apps/web/public/_headers`, dan jangan memberi
   cache publik pada respons `/api/*` berisi data pesanan.
-- Jangan mengubah `RATE_LIMITS`/kunci rate limit tanpa mempertimbangkan NAT sekolah & rotasi IPv6.
+- Jangan mengubah `RATE_LIMITS` atau kunci rate limit tanpa mempertimbangkan NAT sekolah & rotasi
+  IPv6; endpoint baca wajib memakai kunci IP+token, endpoint tulis boleh per IP.
+- Jangan menghapus atau menonaktifkan `.github/workflows/ci.yml`.
 
 ## 8. Definisi Selesai
 
@@ -123,7 +129,8 @@ Sebuah perubahan dianggap selesai bila:
 3. perilaku sesuai `WORKFLOW.md` dan bentuk respons sesuai `docs/API.md`;
 4. tidak ada istilah `pakasir`/`gateway_` baru;
 5. logika berisiko (uang, stok, transisi status, format) punya test unit;
-6. dokumentasi yang terpengaruh diperbarui di commit yang sama.
+6. CI (`.github/workflows/ci.yml`) lulus: typecheck, test, lint, format:check, build;
+7. dokumentasi yang terpengaruh diperbarui di commit yang sama.
 
 ## 9. Encoding
 

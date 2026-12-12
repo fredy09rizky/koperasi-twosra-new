@@ -16,12 +16,11 @@ pnpm format:check      # Prettier
 pnpm build             # build frontend (tsc + vite build)
 ```
 
-Proyek ini **tidak memakai CI otomatis**. Semua pengecekan di atas dijalankan manual
-sebelum commit/push dan sekali lagi sebelum `pnpm deploy`. Alasannya: repo dikelola satu tim
-kecil, dan pengecekan lokal (ditambah smoke test E2E) sudah menangkap masalah yang sama tanpa
-menambah waktu tunggu di setiap push. Kalau suatu saat butuh otomatisasi, kontraknya jelas:
-`pnpm typecheck && pnpm test && pnpm lint && pnpm format:check && pnpm build` harus lulus di
-lingkungan bersih dengan `pnpm install --frozen-lockfile`.
+**CI otomatis sudah aktif** di `.github/workflows/ci.yml` untuk push ke `main` dan pull request:
+pnpm 12.4.2, Node 22.12, `pnpm install --frozen-lockfile`, lalu `pnpm typecheck`, `pnpm test`,
+`pnpm lint`, `pnpm format:check`, dan `pnpm build`. Jalankan gate yang sama di lokal sebelum push
+agar CI bukan tempat pertama kegagalan ditemukan. Smoke test E2E tetap manual karena memerlukan
+Worker + D1 lokal yang berjalan.
 
 Menjalankan sebagian:
 
@@ -57,7 +56,7 @@ tidak tersimpan di shell history.
 
 ## 2. Cakupan Test Otomatis
 
-Saat ini ada **103 test**: 87 di `apps/api` dan 16 di `packages/qris`. `apps/web` belum punya unit
+Saat ini ada **104 test**: 88 di `apps/api` dan 16 di `packages/qris`. `apps/web` belum punya unit
 test (skrip `test`-nya memakai `--passWithNoTests`). Test berjalan sebagai Vitest murni
 (`vitest run`) tanpa miniflare/workerd; beberapa route diuji lewat `app.fetch` dengan D1 palsu.
 
@@ -69,25 +68,25 @@ test (skrip `test`-nya memakai `--passWithNoTests`). Test berjalan sebagai Vites
 
 ### `apps/api`
 
-| File                           | Yang diuji                                                                                    |
-| ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `crypto.test.ts`               | hash & verifikasi PBKDF2, SHA-256, token acak, `randomInt`, masking rahasia                   |
-| `format.test.ts`               | Rupiah, tanggal WIB, aritmetika tanggal, normalisasi/validasi/masking nomor WA dan nama       |
-| `unique-amount.test.ts`        | alokasi kode unik (anti-tabrakan), deteksi bentrok index `total_amount`                       |
-| `pricing.test.ts`              | subtotal dari harga DB dan total minimum                                                      |
-| `magic-bytes.test.ts`          | deteksi JPG/PNG/WebP dan kecocokan MIME yang diklaim                                          |
-| `csv.test.ts`                  | BOM, delimiter `;`, escaping RFC-4180, nomor WA sebagai formula teks, nama file               |
-| `time.test.ts` / `ids.test.ts` | timestamp SQLite→ISO, batas hari WIB, pola ID pesanan, token acak                             |
-| `stats.test.ts`                | rentang statistik WIB dan pelengkapan seri tanggal                                            |
-| `settings-update.test.ts`      | `settingsUpdateSchema` (QRIS opsional) dan patch pengaturan yang hanya menulis kolom terkirim |
-| `settings-security.test.ts`    | validasi env, sanitasi token di path log, validasi QRIS statis/dinamis                        |
-| `security.test.ts`             | kebijakan image-optimizer (SSRF/allowlist) dan sanitasi kunci file                            |
-| `maintenance.test.ts`          | rate limit D1 (keputusan) dan laporan cron cleanup                                            |
-| `order-dto.test.ts`            | `can_upload_proof`/`can_cancel`, riwayat status, `proof_url` admin                            |
-| `order-payment.test.ts`        | route `GET /api/orders/:token` + instruksi QRIS (dengan D1 palsu)                             |
-| `http.test.ts`                 | wiring Hono: health, CSRF 403, 401 admin, 404, env invalid + header keamanan                  |
-| `app-routes.test.ts`           | peta 35 rute kontrak terdaftar                                                                |
-| `orders-query.test.ts`         | pemecahan query `IN` per 90 id (ekspor CSV > 100 pesanan)                                     |
+| File                           | Yang diuji                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `crypto.test.ts`               | hash & verifikasi PBKDF2, SHA-256, token acak, `randomInt`, masking rahasia                              |
+| `format.test.ts`               | Rupiah, tanggal WIB, aritmetika tanggal, normalisasi/validasi/masking nomor WA dan nama                  |
+| `unique-amount.test.ts`        | alokasi kode unik (anti-tabrakan), deteksi bentrok index `total_amount`                                  |
+| `pricing.test.ts`              | subtotal dari harga DB dan total minimum                                                                 |
+| `magic-bytes.test.ts`          | deteksi JPG/PNG/WebP dan kecocokan MIME yang diklaim                                                     |
+| `csv.test.ts`                  | BOM, delimiter `;`, escaping RFC-4180, nomor WA sebagai formula teks, nama file                          |
+| `time.test.ts` / `ids.test.ts` | timestamp SQLite→ISO, batas hari WIB, pola ID pesanan, token acak                                        |
+| `stats.test.ts`                | rentang statistik WIB dan pelengkapan seri tanggal                                                       |
+| `settings-update.test.ts`      | `settingsUpdateSchema` (QRIS opsional) dan patch pengaturan yang hanya menulis kolom terkirim            |
+| `settings-security.test.ts`    | validasi env, sanitasi token di path log, validasi QRIS statis/dinamis                                   |
+| `security.test.ts`             | kebijakan image-optimizer (SSRF/allowlist) dan sanitasi kunci file                                       |
+| `maintenance.test.ts`          | rate limit D1 (keputusan) dan laporan cron cleanup                                                       |
+| `order-dto.test.ts`            | `can_upload_proof`/`can_cancel`, riwayat status, `proof_url` admin                                       |
+| `order-payment.test.ts`        | route `GET /api/orders/:token` + instruksi QRIS (dengan D1 palsu)                                        |
+| `http.test.ts`                 | wiring Hono: health, CSRF 403, 401 admin, 404, env invalid + header keamanan                             |
+| `app-routes.test.ts`           | peta 35 rute kontrak terdaftar                                                                           |
+| `orders-query.test.ts`         | pemecahan query `IN` per 90 id (ekspor CSV > 100 pesanan) dan `getUsedActiveTotals` memasukkan `DITOLAK` |
 
 Jadi **route HTTP sekarang tercakup** lewat `app.fetch` dengan D1 palsu (`test-fixtures.ts`).
 Yang **belum** tercakup otomatis: D1 nyata, R2, alur admin penuh (approve/reject/pickup),
@@ -98,14 +97,16 @@ checklist manual §4–§6 dan `scripts/e2e-smoke.mjs`.
 
 `@cloudflare/vitest-pool-workers` 0.23 mewajibkan Vitest 4.x (`^4.1.0`), sedangkan proyek memakai
 Vitest 5.x. Menambahkan pool-workers berarti menurunkan Vitest dan menambah miniflare/workerd. Untuk
-proyek seukuran ini, unit test murni + checklist manual memberi hasil lebih baik per biaya. Bila
-suatu saat perlu integrasi D1, tambahkan pool-workers **dan** vitest 4 khusus paket `apps/api`.
+proyek seukuran ini, unit test murni + checklist manual memberi hasil lebih baik per biaya. CI
+menjalankan gate yang sama dan tetap cepat karena test berupa Vitest murni. Bila suatu saat perlu
+integrasi D1, tambahkan pool-workers **dan** vitest 4 khusus paket `apps/api`.
 
 ## 4. Checklist Manual — Alur Siswa
 
 Persiapan: `pnpm dev`, database lokal sudah di-migrate & di-seed, QRIS sudah diisi di pengaturan.
 
 - [ ] katalog tampil, stok tersedia benar (bandingkan dengan stok fisik − reservasi)
+- [ ] gambar produk eksternal tampil lewat `/api/image-optimize` (cek Network); bila domain ditolak, URL asli tetap tampil
 - [ ] cari produk, filter kategori, urutkan harga berfungsi
 - [ ] tambah ke keranjang, ubah qty, hapus item, keranjang bertahan setelah refresh
 - [ ] keranjang menolak jenis barang ke-6 dan qty > 20
@@ -162,7 +163,9 @@ Persiapan: `pnpm dev`, database lokal sudah di-migrate & di-seed, QRIS sudah dii
 - [ ] akses bukti milik pesanan lain dengan token sendiri → 404/403
 - [ ] login gagal 9× → rate limit 429 dengan `retry_after_seconds`
 - [ ] respons 429 memuat header `Retry-After` (detik) selain `retry_after_seconds` di body
-- [ ] checkout 11× dalam 10 menit → rate limit
+- [ ] checkout 61× dalam 10 menit → rate limit
+- [ ] unggah bukti 31× dalam 10 menit → rate limit
+- [ ] buka status dua pesanan berbeda dari satu IP → tidak saling mengunci (kunci `IP + token`)
 - [ ] `GET /api/admin/orders` tanpa cookie → 401
 - [ ] cookie admin yang `sid`-nya sudah diganti → 401 `SESSION_REPLACED`
 - [ ] unggah bukti 6× pada pesanan yang sama → ditolak

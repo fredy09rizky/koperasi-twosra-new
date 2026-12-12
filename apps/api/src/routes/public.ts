@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../types';
-import { fail, ok } from '../lib/http';
+import { fail, getClientIp, ok } from '../lib/http';
 import { environmentOf } from '../lib/env';
 import { enforceRateLimit } from '../lib/rate-limit';
 import { getPublicProducts } from '../services/products';
@@ -50,10 +50,11 @@ publicRoutes.get('/image-optimize', async (c) => {
 });
 
 publicRoutes.get('/verify/:verificationToken', async (c) => {
-	const limited = await enforceRateLimit(c, 'verify-read');
+	const token = c.req.param('verificationToken');
+	// Kunci IP + token: verifikasi publik tidak saling mengunci antar siswa satu NAT.
+	const limited = await enforceRateLimit(c, 'verify-read', `${getClientIp(c)}:${token}`);
 	if (limited) return limited;
 
-	const token = c.req.param('verificationToken');
 	if (!token) return fail(c, 404, 'NOT_FOUND', 'Tautan verifikasi tidak valid.');
 	const result = await verifyByToken(c.env.DB, token);
 	if (!result.ok) return respondFailure(c, result);

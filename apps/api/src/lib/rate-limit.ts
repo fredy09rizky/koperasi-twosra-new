@@ -6,8 +6,13 @@ import { fail, getClientIp } from './http';
 export type RateLimitDecision =
 	{ allowed: true; remaining: number } | { allowed: false; retryAfterSeconds: number };
 
-export function rateLimitKey(namespace: RateLimitNamespace, ip: string): string {
-	return `${namespace}:${ip}`;
+/**
+ * Kunci bucket rate limit.
+ * `subject` biasanya IP; endpoint baca memakai `IP:token` agar siswa di balik NAT
+ * sekolah punya kuota masing-masing.
+ */
+export function rateLimitKey(namespace: RateLimitNamespace, subject: string): string {
+	return `${namespace}:${subject}`;
 }
 
 /**
@@ -17,7 +22,7 @@ export function rateLimitKey(namespace: RateLimitNamespace, ip: string): string 
 export async function consumeRateLimit(
 	db: D1Database,
 	namespace: RateLimitNamespace,
-	ip: string,
+	subject: string,
 	now: Date = new Date()
 ): Promise<RateLimitDecision> {
 	const config = RATE_LIMITS[namespace];
@@ -32,7 +37,7 @@ export async function consumeRateLimit(
 			 	reset_at = CASE WHEN rate_limit_windows.reset_at <= ? THEN ? ELSE rate_limit_windows.reset_at END
 			 RETURNING count, reset_at`
 		)
-		.bind(rateLimitKey(namespace, ip), resetAt, nowSeconds, nowSeconds, resetAt)
+		.bind(rateLimitKey(namespace, subject), resetAt, nowSeconds, nowSeconds, resetAt)
 		.first<{ count: number; reset_at: number }>();
 
 	if (!row) return { allowed: true, remaining: config.limit };
@@ -46,9 +51,10 @@ export async function consumeRateLimit(
 /** Jalankan rate limit untuk request; hasil `null` berarti boleh lanjut. */
 export async function enforceRateLimit(
 	c: Context<AppEnv>,
-	namespace: RateLimitNamespace
+	namespace: RateLimitNamespace,
+	subject?: string
 ): Promise<Response | null> {
-	const decision = await consumeRateLimit(c.env.DB, namespace, getClientIp(c));
+	const decision = await consumeRateLimit(c.env.DB, namespace, subject ?? getClientIp(c));
 	if (decision.allowed) return null;
 	c.header('Retry-After', String(decision.retryAfterSeconds));
 	return fail(c, 429, 'RATE_LIMITED', 'Terlalu banyak permintaan. Silakan coba lagi nanti.', undefined, {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getItemsForOrders } from '../src/db/orders';
+import { getItemsForOrders, getUsedActiveTotals } from '../src/db/orders';
 import { createFakeD1, makeOrderItemRow } from './test-fixtures';
 
 describe('getItemsForOrders — pemecahan query IN', () => {
@@ -27,5 +27,16 @@ describe('getItemsForOrders — pemecahan query IN', () => {
 		const result = await getItemsForOrders(db, []);
 		expect(result.size).toBe(0);
 		expect(captured).toHaveLength(0);
+	});
+});
+
+describe('getUsedActiveTotals — jaminan nominal pesanan aktif', () => {
+	it('menghitung DITOLAK sebagai pemakai nominal sampai kedaluwarsa', async () => {
+		const { db, captured } = createFakeD1();
+		await getUsedActiveTotals(db, 1000, 1099);
+
+		const sql = captured[0]?.sql ?? '';
+		expect(sql).toContain("status IN ('MENUNGGU_PEMBAYARAN', 'MENUNGGU_VERIFIKASI', 'DITOLAK')");
+		expect(captured[0]?.params).toEqual([1000, 1099]);
 	});
 });

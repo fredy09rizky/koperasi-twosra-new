@@ -15,13 +15,17 @@ export const IMAGE_OPTIMIZE_MAX_SOURCE_BYTES = 5 * 1024 * 1024;
 /** Domain default untuk optimasi gambar eksternal. */
 export const DEFAULT_IMAGE_ALLOWED_DOMAINS = ['images.pexels.com', 'i.ibb.co'] as const;
 
-/** Konfigurasi rate limit (sesuai docs/API.md §8 + namespace tambahan). */
+/**
+ * Konfigurasi rate limit (docs/API.md §8).
+ * Namespace baca memakai kunci gabungan IP + token pesanan agar siswa yang berbagi
+ * satu IP NAT sekolah tidak saling mengunci; namespace tulis/administratif per IP.
+ */
 export const RATE_LIMITS = {
-	'order-create': { limit: 10, windowSeconds: 600 },
-	'proof-upload': { limit: 8, windowSeconds: 600 },
+	'order-create': { limit: 60, windowSeconds: 600 },
+	'proof-upload': { limit: 30, windowSeconds: 600 },
 	'admin-login': { limit: 8, windowSeconds: 900 },
 	'order-read': { limit: 120, windowSeconds: 600 },
-	'verify-read': { limit: 300, windowSeconds: 600 },
+	'verify-read': { limit: 120, windowSeconds: 600 },
 	'admin-mutate': { limit: 240, windowSeconds: 600 },
 	'image-optimize': { limit: 60, windowSeconds: 600 }
 } as const;

@@ -14,6 +14,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
 import { Money } from '../ui/Money';
+import { ProductImage } from '../ui/ProductImage';
 import { cn } from '../../lib/cn';
 
 /** Sheet keranjang: ubah jumlah, hapus item, subtotal, lanjut ke checkout. */
@@ -97,12 +98,11 @@ export function CartSheet() {
 									<li key={line.code} className="flex gap-3 py-3 first:pt-0">
 										<div className="h-16 w-16 shrink-0 overflow-hidden rounded-control border border-border bg-surface-muted">
 											{line.image_url ? (
-												<img
+												<ProductImage
 													src={line.image_url}
 													alt=""
 													width={64}
 													height={64}
-													loading="lazy"
 													className="h-full w-full object-cover"
 												/>
 											) : (

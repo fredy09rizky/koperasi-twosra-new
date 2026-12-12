@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { LIMITS, createOrderSchema, toFieldErrors } from '@koperasi/shared';
 import type { AppEnv } from '../types';
-import { fail, ok, readJson } from '../lib/http';
+import { fail, getClientIp, ok, readJson } from '../lib/http';
 import { enforceRateLimit } from '../lib/rate-limit';
 import { createTelegramNotifier } from '../lib/telegram';
 import { getOrderByLookupToken, getOrderItems, getPaymentReviews } from '../db/orders';
@@ -34,10 +34,11 @@ orderRoutes.post('/orders', async (c) => {
 });
 
 orderRoutes.get('/orders/:lookupToken', async (c) => {
-	const limited = await enforceRateLimit(c, 'order-read');
+	const token = c.req.param('lookupToken');
+	// Kunci IP + token: siswa di balik NAT sekolah tidak saling mengunci kuota.
+	const limited = await enforceRateLimit(c, 'order-read', `${getClientIp(c)}:${token}`);
 	if (limited) return limited;
 
-	const token = c.req.param('lookupToken');
 	const order = await getOrderByLookupToken(c.env.DB, token);
 	if (!order) return fail(c, 404, 'NOT_FOUND', 'Pesanan tidak ditemukan.');
 
@@ -90,10 +91,11 @@ orderRoutes.post('/orders/:lookupToken/proof', async (c) => {
 });
 
 orderRoutes.get('/orders/:lookupToken/proof', async (c) => {
-	const limited = await enforceRateLimit(c, 'order-read');
+	const token = c.req.param('lookupToken');
+	const limited = await enforceRateLimit(c, 'order-read', `${getClientIp(c)}:${token}`);
 	if (limited) return limited;
 
-	const result = await getProofObjectForStudent(c.env.DB, c.env.BUCKET, c.req.param('lookupToken'));
+	const result = await getProofObjectForStudent(c.env.DB, c.env.BUCKET, token);
 	if (!result.ok) return respondFailure(c, result);
 
 	return new Response(result.data.object.body, {
@@ -107,10 +109,11 @@ orderRoutes.get('/orders/:lookupToken/proof', async (c) => {
 });
 
 orderRoutes.post('/orders/:lookupToken/cancel', async (c) => {
-	const limited = await enforceRateLimit(c, 'order-read');
+	const token = c.req.param('lookupToken');
+	const limited = await enforceRateLimit(c, 'order-read', `${getClientIp(c)}:${token}`);
 	if (limited) return limited;
 
-	const result = await cancelOrder(c.env.DB, c.req.param('lookupToken'));
+	const result = await cancelOrder(c.env.DB, token);
 	if (!result.ok) return respondFailure(c, result);
 	return ok(c, result.data);
 });

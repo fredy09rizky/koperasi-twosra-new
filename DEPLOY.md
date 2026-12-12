@@ -58,6 +58,14 @@ Salin `database_id` dari output D1 ke `wrangler.jsonc`:
 Nama bucket R2 bisa berbeda; sesuaikan `r2_buckets[0].bucket_name`.
 Bucket **tidak perlu** dibuat publik — semua penyajian lewat Worker.
 
+Pasang retensi bukti bayar (keputusan: 180 hari, hanya prefix `proofs/`; gambar produk tidak
+terpengaruh):
+
+```bash
+pnpm exec wrangler r2 bucket lifecycle add koperasi-media proofs-180d "proofs/" --expire-days 180
+pnpm exec wrangler r2 bucket lifecycle list koperasi-media
+```
+
 ### 3.2 Jalankan skema database
 
 ```bash
@@ -84,7 +92,6 @@ pnpm exec wrangler secret put TELEGRAM_TOPIC_ADMIN     # mis. 5
 
 # opsional
 pnpm exec wrangler secret put IMAGE_ALLOWED_DOMAINS
-pnpm exec wrangler secret put INTERNAL_WEBHOOK_KEY   # hanya bila ada pemanggil non-browser
 ```
 
 Catatan: `vars` di `wrangler.jsonc` (mis. `APP_NAME`) bukan secret dan bisa diedit langsung.
@@ -138,10 +145,16 @@ pnpm deploy
 `pnpm deploy` menjalankan `pnpm build` lalu `wrangler deploy`. Tidak ada langkah database otomatis.
 Perubahan skema dilakukan manual dan terkontrol.
 
-## 5. Deployment via GitHub Actions (opsional; repo saat ini tanpa CI)
+Gate yang sama juga dijalankan CI (`.github/workflows/ci.yml`) pada push ke `main` dan pull request.
 
-CI otomatis sengaja dihapus agar repo ringan. Bila ingin mengaktifkannya lagi, buat
-`.github/workflows/deploy.yml` dengan gate yang sama seperti lokal:
+## 5. CI & Deployment via GitHub Actions
+
+Repo sudah punya CI dasar `.github/workflows/ci.yml` (push ke `main` + pull request):
+`pnpm install --frozen-lockfile`, `typecheck`, `test`, `lint`, `format:check`, `build`.
+Workflow itu **tidak** melakukan deploy.
+
+Deploy otomatis bersifat opsional. Bila ingin menerbitkan setiap push ke `main`, tambahkan
+`.github/workflows/deploy.yml`:
 
 ```yaml
 name: Deploy
@@ -154,9 +167,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with: { version: 12 }
+        with: { version: 12.4.2 }
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+        with: { node-version: 22.12, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck && pnpm test && pnpm lint && pnpm format:check
       - run: pnpm build
@@ -238,9 +251,10 @@ Rollback **tidak** memutar balik perubahan database. Karena itu:
 ## 10. Backup & Retensi
 
 - **D1**: ekspor mingguan `wrangler d1 export` simpan di penyimpanan aman.
-- **R2**: aktifkan Object Lifecycle untuk menghapus bukti bayar lama (mis. > 180 hari) setelah
-  tidak diperlukan; jangan hapus bukti untuk pesanan yang masih bisa disengketakan.
-  Sistem **tidak** menghapus objek bukti secara otomatis (kebijakan retensi belum diputuskan).
+- **R2**: Object Lifecycle `proofs-180d` menghapus objek bukti setelah 180 hari
+  (perintah di §3.1). Sistem **tidak** menghapus objek bukti dari kode aplikasi; sesuaikan
+  `--expire-days` bila kebijakan pengurus berbeda, dan jangan hapus bukti untuk pesanan yang
+  masih disengketakan sebelum lifecycle berjalan.
 - **Audit log**: dipangkas otomatis oleh cron setelah 90 hari.
 
 ## 11. Biaya & Kuota (perkiraan)
@@ -249,19 +263,20 @@ Untuk koperasi sekolah dengan puluhan transaksi/hari, komponen utama umumnya mas
 tier: Workers 100rb request/hari, D1 5 juta baris dibaca/hari, R2 10 GB. Ini perkiraan — kuota
 Cloudflare bisa berubah dan `observability` dapat memengaruhi biaya; verifikasi di dashboard
 **Workers & Pages → Metrics**, **D1 → Metrics**, dan halaman pricing sebelum menjanjikan gratis.
-Yang paling cepat tumbuh adalah R2 karena foto bukti; atur lifecycle bila perlu.
+Yang paling cepat tumbuh adalah R2 karena foto bukti; lifecycle 180 hari (§3.1/§10) menahan
+pertumbuhannya.
 
 ## 12. Troubleshooting
 
-| Gejala                                          | Penyebab umum                        | Solusi                                                                            |
-| ----------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `Environment validation failed: JWT_SECRET ...` | secret belum di-set                  | `wrangler secret put JWT_SECRET`                                                  |
-| checkout `PAYMENT_NOT_CONFIGURED`               | string QRIS kosong                   | isi di Pengaturan → Validasi → Simpan                                             |
-| checkout `STORE_CLOSED`                         | toko ditutup                         | nyalakan **Toko buka**                                                            |
-| QRIS discan tapi nominal tidak muncul           | string QRIS yang diisi sudah dinamis | gunakan QRIS **statis** (tag 01 = 11)                                             |
-| unggah bukti 413                                | file > 3 MB                          | minta siswa kompres / gunakan screenshot                                          |
-| bukti 422                                       | MIME tidak cocok dengan isi file     | pastikan file benar-benar JPG/PNG/WebP                                            |
-| `429` saat banyak siswa checkout                | rate limit per IP (NAT sekolah)      | sementara: minta siswa pakai jaringan seluler; kebijakan limit menunggu keputusan |
-| admin logout sendiri                            | login di perangkat lain              | perilaku normal (single session)                                                  |
-| login admin gagal di http://127.0.0.1           | cookie `Secure` ditolak browser      | buka lewat `http://localhost:8787`                                                |
-| aset 404 setelah deploy                         | `pnpm build` belum jalan             | jalankan `pnpm deploy` (bukan `wrangler deploy` saja)                             |
+| Gejala                                          | Penyebab umum                        | Solusi                                                                         |
+| ----------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
+| `Environment validation failed: JWT_SECRET ...` | secret belum di-set                  | `pnpm exec wrangler secret put JWT_SECRET`                                     |
+| checkout `PAYMENT_NOT_CONFIGURED`               | string QRIS kosong                   | isi di Pengaturan → Validasi → Simpan                                          |
+| checkout `STORE_CLOSED`                         | toko ditutup                         | nyalakan **Toko buka**                                                         |
+| QRIS discan tapi nominal tidak muncul           | string QRIS yang diisi sudah dinamis | gunakan QRIS **statis** (tag 01 = 11)                                          |
+| unggah bukti 413                                | file > 3 MB                          | minta siswa kompres / gunakan screenshot                                       |
+| bukti 422                                       | MIME tidak cocok dengan isi file     | pastikan file benar-benar JPG/PNG/WebP                                         |
+| `429` saat checkout massal                      | batas tulis per IP 60/10 menit       | sesuai kebijakan; pantau antrean, pisahkan jaringan, atau tinjau `RATE_LIMITS` |
+| admin logout sendiri                            | login di perangkat lain              | perilaku normal (single session)                                               |
+| login admin gagal di http://127.0.0.1           | cookie `Secure` ditolak browser      | buka lewat `http://localhost:8787`                                             |
+| aset 404 setelah deploy                         | `pnpm build` belum jalan             | jalankan `pnpm deploy` (bukan `wrangler deploy` saja)                          |

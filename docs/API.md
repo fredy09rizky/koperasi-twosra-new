@@ -19,7 +19,7 @@
 | Uang              | Integer rupiah penuh. Tidak ada desimal, tidak ada fee gateway.                                                                                                                                                                                                                                     |
 | Idempotensi       | Aksi admin (`approve`/`reject`/`pickup`) memakai CAS `WHERE status = ...`; aksi ganda → `409`.                                                                                                                                                                                                      |
 | Autentikasi admin | Cookie `twosra_admin` (HttpOnly, Secure, SameSite=Strict) berisi JWT 1 jam.                                                                                                                                                                                                                         |
-| CSRF              | Semua `POST`/`PUT`/`DELETE` wajib lolos cek `Origin`/`Referer`. Tanpa header → wajib `x-internal-key` = `INTERNAL_WEBHOOK_KEY`.                                                                                                                                                                     |
+| CSRF              | Semua `POST`/`PUT`/`PATCH`/`DELETE` wajib lolos cek `Origin`/`Referer` yang sama dengan origin request. **Tidak ada bypass header/secret**: satu-satunya pemanggil mutating adalah browser UI (cron tidak memanggil HTTP).                                                                          |
 | Rate limit        | D1 fixed-window. Lihat tabel per endpoint di §8. Respons `429` menyertakan header `Retry-After` (detik) dan `retry_after_seconds` di body.                                                                                                                                                          |
 | Cache             | Respons JSON `/api/*` memakai `Cache-Control: no-store`. Pengecualian: `/api/files/*` (`public, immutable`) dan `/api/image-optimize` (`public, max-age=86400`) mengatur cache sendiri.                                                                                                             |
 | Validasi ketat    | `POST /api/orders` memakai skema `strict`: field asing (mis. `total` kiriman browser) ditolak `422 VALIDATION_ERROR`, bukan diabaikan.                                                                                                                                                              |
@@ -101,7 +101,7 @@ Status toko + info QRIS publik (tanpa membocorkan string QRIS merchant).
 
 ### `POST /api/orders` — buat pesanan + QRIS dinamis
 
-Rate limit: 10 / 10 menit / IP.
+Rate limit: 60 / 10 menit / IP.
 
 Request:
 
@@ -154,6 +154,8 @@ Response `201`:
 ### `GET /api/orders/:lookupToken`
 
 Status pesanan untuk siswa (token rahasia, bukan ID pesanan).
+
+Rate limit: 120 / 10 menit / `IP + lookupToken`.
 
 ```json
 {
@@ -209,7 +211,7 @@ Status pesanan untuk siswa (token rahasia, bukan ID pesanan).
 
 ### `POST /api/orders/:lookupToken/proof` — unggah bukti bayar
 
-Rate limit: 8 / 10 menit / IP. Wajib `multipart/form-data` field `proof`; content-type lain → `422 PROOF_REQUIRED`.
+Rate limit: 30 / 10 menit / IP. Wajib `multipart/form-data` field `proof`; content-type lain → `422 PROOF_REQUIRED`.
 
 `Content-Length` melebihi 3 MB + margin multipart 512 KB ditolak `413 PROOF_INVALID` sebelum body diparse (hemat memori isolate).
 
@@ -227,15 +229,21 @@ Saat transisi, **satu `DB.batch()`** menjalankan set `proof_*`, `proof_attempts 
 
 Stream gambar bukti. Hanya untuk token pesanan yang benar. `Content-Type` dari metadata, `Cache-Control: private, no-store`.
 
+Rate limit: 120 / 10 menit / `IP + lookupToken` (namespace `order-read`).
+
 ### `POST /api/orders/:lookupToken/cancel`
 
 Hanya `MENUNGGU_PEMBAYARAN` dan belum ada bukti. → `DIBATALKAN` + release reservasi.
+
+Rate limit: 120 / 10 menit / `IP + lookupToken` (namespace `order-read`).
 
 ### `GET /api/verify/:verificationToken`
 
 Verifikasi publik. Tidak mengekspos nomor WA, alamat, atau token lain.
 Token tidak dikenal → `404 NOT_FOUND` (frontend menampilkan "struk tidak ditemukan"), bukan
 respons `valid: false` agar tidak ada beda perlakuan antara "salah token" dan "token tidak ada".
+
+Rate limit: 120 / 10 menit / `IP + verificationToken`.
 
 ```json
 {
@@ -257,7 +265,7 @@ Cache: `public, max-age=31536000, immutable` untuk kedua prefix.
 
 ### `GET /api/image-optimize`
 
-Mengambil gambar eksternal yang lolos allowlist lalu meneruskannya sebagai gambar teroptimasi. Endpoint publik ini aktif dan diuji, tetapi **belum dipakai halaman mana pun** (kandidat pembersihan; lihat `docs/ai/CURRENT_STATE.md` §4). Cache respons: `public, max-age=86400`.
+Mengambil gambar eksternal yang lolos allowlist lalu meneruskannya sebagai gambar teroptimasi. Dipakai `ProductImage` (`apps/web/src/components/ui/ProductImage.tsx` + `apps/web/src/lib/image.ts`) untuk `image_url` eksternal `http(s)` di katalog, keranjang, dan tabel produk admin; bila optimizer menolak, komponen jatuh ke URL asli (`onError`). Cache respons: `public, max-age=86400`.
 
 Query: `url` (wajib, absolut atau relatif), `width` (64–2000, default 720), `height` (64–2000, default 480), `quality` (35–90, default 72), `fit` (`cover`/`contain`/`scale-down`, default `cover`).
 
@@ -420,7 +428,7 @@ Catatan: tidak ada fee gateway lagi, sehingga `gross_revenue === net_revenue ===
 - Release **hanya** saat batal atau kedaluwarsa. Reject **tidak** melepas reservasi: `DITOLAK` menahan stok sampai `expires_at` (siswa masih boleh unggah ulang), lalu cron/lazy sweep yang melepas.
 - Consume terjadi saat approve: `stock = stock - qty` + reservasi `CONSUMED`.
 - Cron `*/10 * * * *` dan lazy sweep sebelum operasi stok melepas reservasi kedaluwarsa.
-- Kode unik dialokasikan dengan menghitung `MENUNGGU_PEMBAYARAN` + `MENUNGGU_VERIFIKASI` + `DITOLAK` sebagai aktif (query aplikasi). Partial unique index hanya mencakup dua status pertama; perluasan predicate ke `DITOLAK` masih menunggu migration `0003` (keputusan produk).
+- Kode unik dialokasikan dengan menghitung `MENUNGGU_PEMBAYARAN` + `MENUNGGU_VERIFIKASI` + `DITOLAK` sebagai aktif (query aplikasi). Partial unique index hanya mencakup dua status pertama; perluasan predicate ke `DITOLAK` **diputuskan tidak dibuat** (tanpa migration `0003`) dan perilakunya dikunci test regresi `orders-query.test.ts`.
 
 ## 6. QRIS Dinamis
 
@@ -440,7 +448,7 @@ Modul: `packages/qris` (port dari [verssache/qris-dinamis](https://github.com/ve
 3. **Magic bytes** wajib dicek untuk semua unggahan; jangan hanya `Content-Type`.
 4. **CSRF** untuk semua request mutating; cookie admin `SameSite=Strict`.
 5. **Single session admin**; ganti password mengakhiri semua sesi.
-6. **Rate limit** per IP pada login, buat pesanan, unggah bukti.
+6. **Rate limit**: endpoint tulis/administratif per IP (`order-create`, `proof-upload`, `admin-login`, `admin-mutate`), `image-optimize` 60/10 menit per IP, dan endpoint baca per `IP:token` (`order-read`, `verify-read`). Lihat §8.
 7. **Jangan bocorkan token**: `lookup_token`, `verification_token`, `qris_payload` penuh tidak boleh masuk log. Request logger me-rewrite path (`/api/orders/:lookupToken`, `/api/verify/:verificationToken`) sebelum dicatat dan menyertakan `x-request-id`; error tak tertangani mencatat path tersanitasi + `requestId` yang sama.
 8. **Error seragam** untuk login gagal.
 9. **Header keamanan**: `/api/*` dipasangi header dari Worker (CSP `default-src 'none'`, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP, HSTS saat HTTPS); dokumen HTML & aset statis mendapat header setara dari `apps/web/public/_headers` (CSP `default-src 'self'`, tanpa CDN eksternal).
@@ -448,15 +456,21 @@ Modul: `packages/qris` (port dari [verssache/qris-dinamis](https://github.com/ve
 
 ## 8. Ringkasan Rate Limit
 
-| Namespace        | Batas | Window   | Kunci |
-| ---------------- | ----- | -------- | ----- |
-| `order-create`   | 10    | 10 menit | IP    |
-| `proof-upload`   | 8     | 10 menit | IP    |
-| `admin-login`    | 8     | 15 menit | IP    |
-| `order-read`     | 120   | 10 menit | IP    |
-| `verify-read`    | 300   | 10 menit | IP    |
-| `admin-mutate`   | 240   | 10 menit | IP    |
-| `image-optimize` | 60    | 10 menit | IP    |
+| Namespace        | Batas | Window   | Kunci                    |
+| ---------------- | ----- | -------- | ------------------------ |
+| `order-create`   | 60    | 10 menit | IP                       |
+| `proof-upload`   | 30    | 10 menit | IP                       |
+| `admin-login`    | 8     | 15 menit | IP                       |
+| `order-read`     | 120   | 10 menit | IP + `lookupToken`       |
+| `verify-read`    | 120   | 10 menit | IP + `verificationToken` |
+| `admin-mutate`   | 240   | 10 menit | IP                       |
+| `image-optimize` | 60    | 10 menit | IP                       |
+
+Kebijakan: endpoint tulis/administratif dibatasi per IP (lebih longgar), sedangkan endpoint baca
+memakai kunci `IP:token` agar siswa di balik satu NAT/Wi-Fi sekolah tidak saling mengunci. Kunci
+`order-read` dipakai oleh `GET /api/orders/:lookupToken`, `POST /api/orders/:lookupToken/cancel`, dan
+`GET /api/orders/:lookupToken/proof`; `POST /api/orders/:lookupToken/proof` tetap per IP
+(`proof-upload`).
 
 Respons `429`: header `Retry-After: 120` **dan** body `{ "success": false, "code": "RATE_LIMITED", "message": "...", "retry_after_seconds": 120 }`.
 

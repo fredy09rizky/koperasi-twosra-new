@@ -49,8 +49,9 @@ function createFakeDb(options: {
 }
 
 describe('rate limit D1', () => {
-	it('membuat key per namespace + IP', () => {
+	it('membuat key per namespace + subject (IP atau IP:token)', () => {
 		expect(rateLimitKey('order-create', '1.2.3.4')).toBe('order-create:1.2.3.4');
+		expect(rateLimitKey('order-read', '1.2.3.4:token-rahasia')).toBe('order-read:1.2.3.4:token-rahasia');
 	});
 
 	it('mengizinkan permintaan selama di bawah batas', async () => {
@@ -61,7 +62,7 @@ describe('rate limit D1', () => {
 
 	it('menolak dengan retry_after_seconds setelah batas terlampaui', async () => {
 		const now = new Date(600_000);
-		const { db } = createFakeDb({ returnedRow: { count: 11, reset_at: 660 } });
+		const { db } = createFakeDb({ returnedRow: { count: 61, reset_at: 660 } });
 		const decision = await consumeRateLimit(db, 'order-create', '1.2.3.4', now);
 		expect(decision.allowed).toBe(false);
 		if (!decision.allowed) {

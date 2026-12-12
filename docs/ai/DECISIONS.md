@@ -50,7 +50,8 @@ bersamaan. Biaya: total jadi tidak bulat (wajar untuk QRIS), dan butuh retry bil
 **Catatan implementasi (2026-12-12).** Predicate index hanya mencakup dua status. `DITOLAK` tetap
 menahan stok dan tetap dihitung saat alokasi kode unik lewat query aplikasi
 (`getUsedActiveTotals`), jadi jaminan nomor unik untuk `DITOLAK` bergantung pada query itu, bukan
-index. Perluasan predicate ke `DITOLAK` (migration `0003`) masih menunggu keputusan produk.
+index. Perluasan predicate ke `DITOLAK` diputuskan **tidak** dibuat (tanpa migration `0003`);
+jaminan dipertahankan di query aplikasi dan dikunci test regresi (`orders-query.test.ts`).
 
 ---
 
@@ -111,7 +112,10 @@ stok segera membuat siswa kehilangan barang hanya karena foto buram.
 **Konteks.** V1 memakai DO + fallback in-memory. DO menambah class, migration, dan konfigurasi
 untuk manfaat kecil pada beban puluhan transaksi/hari.
 
-**Keputusan.** Tabel `rate_limit_windows` dengan `INSERT ... ON CONFLICT DO UPDATE`.
+**Keputusan.** Tabel `rate_limit_windows` dengan `INSERT ... ON CONFLICT DO UPDATE`. Kunci per
+namespace: tulis/administratif = IP; baca = `IP + token` (`order-read`/`verify-read`). Nilai:
+`order-create` 60/10 mnt, `proof-upload` 30/10 mnt, `admin-login` 8/15 mnt, `admin-mutate` 240/10
+mnt, `image-optimize` 60/10 mnt, `order-read`/`verify-read` 120/10 mnt.
 
 **Konsekuensi.** Berlaku lintas isolate, tanpa infra tambahan. Respons `429` menyertakan header
 `Retry-After` (detik) selain `retry_after_seconds` di body. Biaya: satu write per request yang kena
@@ -176,9 +180,10 @@ aset font ikut bundle (~3 file woff2) dan harus di-preload agar tidak FOUT parah
 **Keputusan.** Unit test logika murni (QRIS, kode unik, crypto, CSV, magic bytes, format) + wiring
 HTTP dengan D1 palsu + checklist manual untuk D1 nyata, R2, dan browser.
 
-**Konsekuensi.** Test cepat dan stabil di lokal. Saat ini **tidak ada CI** (sengaja dihapus), jadi
-gate dijalankan manual; regresi pada D1 nyata/R2/route admin penuh tidak tertangkap otomatis.
-Mitigasi lewat checklist `docs/TESTING.md` dan `pnpm smoke:e2e`.
+**Konsekuensi.** Test cepat dan stabil, sehingga CI (`.github/workflows/ci.yml`) bisa menjalankan
+gate lengkap (`typecheck`, `test`, `lint`, `format:check`, `build`) pada push `main` dan PR. Regresi
+pada D1 nyata/R2/browser tetap tidak tertangkap otomatis; mitigasi lewat checklist
+`docs/TESTING.md` dan `pnpm smoke:e2e`.
 
 ---
 
@@ -223,3 +228,67 @@ di-coerce).
 **Konsekuensi.** Tidak ada duplikasi akibat retry dan field palsu tidak lagi lolos diam-diam. Biaya:
 klien yang mengirim field tambahan menerima `422`; perubahan kontrak harus disosialisasikan dan
 jangan dilonggarkan tanpa alasan.
+
+---
+
+## D-017 — Rate limit per IP untuk tulis, `IP + token` untuk baca
+
+**Konteks.** Semua siswa sekolah keluar lewat satu NAT/Wi-Fi yang sama. Kunci per-IP murni membuat
+siswa saling mengunci pada endpoint baca (status pesanan, verifikasi publik) ketika satu kelas
+membuka tautan bersamaan.
+
+**Keputusan.** Namespace tulis/administratif dikunci per IP dengan batas lebih longgar
+(`order-create` 60/10 mnt, `proof-upload` 30/10 mnt, `admin-login` 8/15 mnt, `admin-mutate` 240/10
+mnt). Namespace baca dikunci `IP + token` (`order-read` untuk pesanan, `verify-read` untuk
+verifikasi) dengan batas 120/10 mnt. `image-optimize` tetap 60/10 mnt per IP.
+
+**Konsekuensi.** Siswa di balik NAT tidak saling mengunci saat membaca, sementara spam pembuatan
+pesanan/unggahan tetap dibatasi. Biaya: token bocor dapat dipakai untuk menghabiskan kuota bucket
+token itu sendiri; `RATE_LIMITS` dan kunci tidak boleh diubah tanpa mempertimbangkan NAT sekolah &
+rotasi IPv6.
+
+---
+
+## D-018 — Hapus bypass CSRF `x-internal-key`
+
+**Konteks.** Dulu ada bypass header `x-internal-key` + secret `INTERNAL_WEBHOOK_KEY` untuk pemanggil
+non-browser. Kenyataannya tidak ada pemanggil mutating non-browser: cron berjalan internal di
+Worker dan tidak memanggil HTTP.
+
+**Keputusan.** Bypass dihapus dari `middleware/csrf.ts`; `INTERNAL_WEBHOOK_KEY` dihapus dari tipe
+binding dan `.dev.vars.example`. Semua request mutating wajib lolos `Origin`/`Referer` yang sama
+dengan origin request.
+
+**Konsekuensi.** Permukaan serangan/rahasia berkurang dan CSRF tidak bisa dilewati dengan header.
+Biaya: bila suatu saat ada integrasi server-to-server mutating, ia harus lewat origin yang sah atau
+mekanisme baru yang dianalisis, bukan secret bypass.
+
+---
+
+## D-019 — CI minimal GitHub Actions
+
+**Konteks.** Gate kualitas sebelumnya manual; regresi bisa lolos sampai deploy. Repo dikelola satu
+tim kecil sehingga CI harus murah dan cepat.
+
+**Keputusan.** `.github/workflows/ci.yml` berjalan pada push `main` dan pull request: pnpm 12.4.2,
+Node 22.12, `pnpm install --frozen-lockfile`, lalu `typecheck`, `test`, `lint`, `format:check`, dan
+`build`. Smoke test E2E tetap manual karena butuh Worker + D1 lokal.
+
+**Konsekuensi.** Setiap push/PR diverifikasi dengan gate yang sama seperti `AGENTS.md` §8. Jangan
+menghapus/menonaktifkan workflow ini; biaya: waktu tunggu CI di setiap push dan kebutuhan menjaga
+lockfile tetap bisa `--frozen-lockfile`.
+
+---
+
+## D-020 — Optimasi gambar eksternal lewat `/api/image-optimize`
+
+**Konteks.** Gambar produk boleh berupa URL eksternal. Memuat URL asli langsung membuat ukuran
+gambar tidak terkendali, membocorkan referrer, dan melewati cache/optimasi Worker.
+
+**Keputusan.** `apps/web/src/lib/image.ts` mengubah `http(s)` menjadi `/api/image-optimize?...`, dan
+`ProductImage` memakainya di katalog, keranjang, serta tabel produk admin dengan fallback ke URL
+asli (`onError`) bila optimizer menolak (domain tidak di allowlist, SVG, terlalu besar).
+
+**Konsekuensi.** Ukuran gambar lebih kecil dan domain tetap dibatasi allowlist + proteksi SSRF.
+Biaya: butuh `IMAGE_ALLOWED_DOMAINS` yang benar; gambar dari domain baru harus ditambahkan lewat
+pengaturan, bukan menonaktifkan fallback/allowlist.
