@@ -13,6 +13,19 @@ export function formatRupiah(amount: number): string {
 	return `${sign}Rp${Math.abs(safe).toLocaleString('id-ID')}`;
 }
 
+/**
+ * Rupiah ringkas untuk sumbu grafik: 1250000 -> "Rp1,3 jt".
+ * Tetap satu sumber format uang; jangan membuat `Intl` sendiri di komponen.
+ */
+export function formatRupiahCompact(amount: number): string {
+	const safe = Number.isFinite(amount) ? amount : 0;
+	const compact = new Intl.NumberFormat('id-ID', {
+		notation: 'compact',
+		maximumFractionDigits: 1
+	}).format(safe);
+	return `Rp${compact}`;
+}
+
 /** Format tanggal ISO/UTC menjadi "12 Des 2026" (WIB). */
 export function formatWibDate(input: string | null | undefined): string {
 	const date = toDate(input);
@@ -139,6 +152,16 @@ export function sanitizeOrderId(value: string): string {
 		.toUpperCase()
 		.replace(/[^A-Z0-9-]/g, '')
 		.slice(0, 40);
+}
+
+/**
+ * Bentuk token pesanan (`lookup_token` / `verification_token`) yang masuk akal.
+ * Token dibuat dari `randomToken()` base64url (24 byte → 32 karakter, 18 byte → 24
+ * karakter). Dipakai untuk menolak token sampah **sebelum** menyentuh DB dan sebelum
+ * baris rate limit baru ditulis, tanpa mengubah kunci/limit rate limit.
+ */
+export function isPlausibleOrderToken(value: string | null | undefined): boolean {
+	return /^[A-Za-z0-9_-]{20,64}$/.test(String(value ?? '').trim());
 }
 
 function toDate(input: string | null | undefined): Date | null {

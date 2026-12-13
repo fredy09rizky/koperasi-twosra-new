@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getItemsForOrders, getUsedActiveTotals } from '../src/db/orders';
+import { escapeLikePattern, getItemsForOrders, getUsedActiveTotals, listAdminOrders } from '../src/db/orders';
 import { createFakeD1, makeOrderItemRow } from './test-fixtures';
 
 describe('getItemsForOrders — pemecahan query IN', () => {
@@ -38,5 +38,23 @@ describe('getUsedActiveTotals — jaminan nominal pesanan aktif', () => {
 		const sql = captured[0]?.sql ?? '';
 		expect(sql).toContain("status IN ('MENUNGGU_PEMBAYARAN', 'MENUNGGU_VERIFIKASI', 'DITOLAK')");
 		expect(captured[0]?.params).toEqual([1000, 1099]);
+	});
+});
+
+describe('pencarian admin — escape wildcard LIKE', () => {
+	it('meng-escape %, _, dan backslash agar tidak mencocokkan seluruh tabel', () => {
+		expect(escapeLikePattern('budi')).toBe('%budi%');
+		expect(escapeLikePattern('100%')).toBe('%100\\%%');
+		expect(escapeLikePattern('a_b')).toBe('%a\\_b%');
+		expect(escapeLikePattern('a\\b')).toBe('%a\\\\b%');
+	});
+
+	it('query daftar pesanan memakai klausa ESCAPE dan parameter yang sudah di-escape', async () => {
+		const { db, captured } = createFakeD1();
+		await listAdminOrders(db, { search: '50%', limit: 20, offset: 0 });
+
+		const sql = captured[0]?.sql ?? '';
+		expect(sql).toContain("LIKE ? ESCAPE '\\'");
+		expect(captured[0]?.params).toEqual(['%50\\%%', '%50\\%%', '%50\\%%', 20, 0]);
 	});
 });

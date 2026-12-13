@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: pintu masuk utama untuk manusia dan GitHub
 
@@ -173,20 +173,24 @@ ditolak dengan `PAYMENT_NOT_CONFIGURED` (disengaja agar tidak ada pembayaran tan
 
 ## Environment Variables
 
-| Variable                  | Wajib | Fungsi                                                   |
-| ------------------------- | ----- | -------------------------------------------------------- |
-| `JWT_SECRET`              | ya    | secret JWT sesi admin, minimal 32 karakter               |
-| `ENVIRONMENT`             | ya    | `development` atau `production` (`test` untuk unit test) |
-| `APP_NAME`                | tidak | nama yang ditampilkan di UI (default `Koperasi TWOSRA`)  |
-| `TELEGRAM_BOT_TOKEN`      | tidak | token bot notifikasi                                     |
-| `TELEGRAM_CHAT_ID`        | tidak | chat/group tujuan notifikasi                             |
-| `TELEGRAM_TOPIC_ORDER`    | tidak | thread topic pesanan                                     |
-| `TELEGRAM_TOPIC_SECURITY` | tidak | thread topic keamanan                                    |
-| `TELEGRAM_TOPIC_ADMIN`    | tidak | thread topic aktivitas admin                             |
-| `IMAGE_ALLOWED_DOMAINS`   | tidak | allowlist domain gambar eksternal untuk optimasi         |
+| Variable                  | Wajib | Fungsi                                                                                         |
+| ------------------------- | ----- | ---------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`              | ya    | secret JWT sesi admin, minimal 32 karakter; nilai contoh ditolak saat `ENVIRONMENT=production` |
+| `ENVIRONMENT`             | ya    | `development` atau `production` (`test` untuk unit test)                                       |
+| `APP_NAME`                | tidak | nama toko dari `GET /api/store` (`app_name`); merek di UI masih hardcoded                      |
+| `TELEGRAM_BOT_TOKEN`      | tidak | token bot notifikasi                                                                           |
+| `TELEGRAM_CHAT_ID`        | tidak | chat/group tujuan notifikasi                                                                   |
+| `TELEGRAM_TOPIC_ORDER`    | tidak | thread topic pesanan                                                                           |
+| `TELEGRAM_TOPIC_SECURITY` | tidak | thread topic keamanan                                                                          |
+| `TELEGRAM_TOPIC_ADMIN`    | tidak | thread topic aktivitas admin                                                                   |
+| `IMAGE_ALLOWED_DOMAINS`   | tidak | allowlist domain gambar eksternal untuk optimasi                                               |
 
 Salin `.dev.vars.example` → `.dev.vars` untuk lokal. Untuk production, gunakan
 `wrangler secret put` — lihat [`DEPLOY.md`](DEPLOY.md).
+
+Catatan `APP_NAME`: server mengirim `app_name` pada `GET /api/store`, tetapi komponen UI saat ini
+memakai merek tetap "Koperasi TWOSRA". Mengubah nama tampilan berarti menyentuh copy UI (dijadwalkan
+sebagai keputusan produk, bukan sekadar env var).
 
 ## API
 

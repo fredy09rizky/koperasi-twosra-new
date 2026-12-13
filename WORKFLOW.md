@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: sumber kebenaran alur bisnis, aturan data, dan failure mode runtime
 
@@ -97,6 +97,9 @@ Aturan jadwal pengambilan:
 - unggahan **wajib** `multipart/form-data` (field `proof`); bila `Content-Length` melebihi
   `3 MB + margin multipart 512 KB`, ditolak `413` sebelum body diparse;
 - maksimal **5 kali unggahan** per pesanan (termasuk unggah ulang setelah ditolak);
+- status yang boleh mengunggah hanya `MENUNGGU_PEMBAYARAN` dan `DITOLAK`; pada
+  `MENUNGGU_VERIFIKASI` bukti **tidak** bisa diganti (server menolak `409 INVALID_ORDER_STATUS`),
+  siswa menunggu keputusan admin;
 - hash SHA-256 disimpan; bila hash sama dengan pesanan lain, dicatat sebagai sinyal keamanan
   (tidak otomatis ditolak, karena screenshot sah bisa mirip);
 - status berubah `MENUNGGU_PEMBAYARAN`/`DITOLAK` → `MENUNGGU_VERIFIKASI`; bila sudah lewat

@@ -12,7 +12,7 @@ import {
 	todayWib
 } from '@koperasi/shared';
 import type { AdminOrderSummaryDto } from '@koperasi/shared';
-import { ApiError, api, urls } from '../../lib/api';
+import { ApiError, api, downloadAdminOrdersCsv } from '../../lib/api';
 import { lastNDays } from '../../lib/date-range';
 import { downloadAdminReportPdf } from '../../lib/pdf';
 import { queryKeys } from '../../lib/query';
@@ -137,6 +137,12 @@ export function OrdersPage() {
 		}
 	});
 
+	const csvMutation = useMutation({
+		mutationFn: () => downloadAdminOrdersCsv(),
+		onSuccess: () => toast.success('CSV pesanan lunas diunduh'),
+		onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Gagal mengunduh CSV')
+	});
+
 	const items = data?.items ?? [];
 
 	return (
@@ -160,14 +166,16 @@ export function OrdersPage() {
 						>
 							Segarkan
 						</Button>
-						<a
-							href={urls.adminOrdersCsv}
-							className={buttonClass({ variant: 'secondary', size: 'sm' })}
-							onClick={() => toast.info('Menyiapkan CSV pesanan lunas')}
+						<Button
+							variant="secondary"
+							size="sm"
+							loading={csvMutation.isPending}
+							loadingLabel="Menyiapkan"
+							onClick={() => csvMutation.mutate()}
 						>
 							<Download aria-hidden="true" className="h-4 w-4" />
 							CSV
-						</a>
+						</Button>
 						<Button
 							variant="primary"
 							size="sm"

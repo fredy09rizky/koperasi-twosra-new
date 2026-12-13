@@ -271,6 +271,47 @@ export const urls = {
 	adminOrdersCsv: `${API_BASE}/admin/orders/export.csv`
 };
 
+/**
+ * Unduh CSV pesanan lunas lewat `fetch` ber-kredensial, bukan navigasi biasa.
+ * Navigasi langsung akan menampilkan JSON mentah bila sesi sudah berakhir dan
+ * meninggalkan SPA tanpa notifikasi.
+ */
+export async function downloadAdminOrdersCsv(): Promise<number> {
+	let response: Response;
+	try {
+		response = await fetch(urls.adminOrdersCsv, {
+			credentials: 'same-origin',
+			headers: { Accept: 'text/csv' }
+		});
+	} catch {
+		throw new ApiError('NETWORK_ERROR', fallbackMessage(0), 0);
+	}
+
+	if (!response.ok) {
+		let body: unknown = null;
+		if ((response.headers.get('content-type') ?? '').includes('application/json')) {
+			body = await response.json().catch(() => null);
+		}
+		const error = parseFailure(response.status, body);
+		if (response.status === 401) notifyAuthProblem(error.code);
+		throw error;
+	}
+
+	const blob = await response.blob();
+	const disposition = response.headers.get('content-disposition') ?? '';
+	const matched = /filename="?([^";]+)"?/i.exec(disposition);
+	const fileName = matched?.[1]?.trim() || 'pesanan-koperasi.csv';
+	const objectUrl = URL.createObjectURL(blob);
+	const anchor = document.createElement('a');
+	anchor.href = objectUrl;
+	anchor.download = fileName;
+	document.body.appendChild(anchor);
+	anchor.click();
+	anchor.remove();
+	window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+	return blob.size;
+}
+
 // ---------------------------------------------------------------------------
 // Endpoint
 // ---------------------------------------------------------------------------

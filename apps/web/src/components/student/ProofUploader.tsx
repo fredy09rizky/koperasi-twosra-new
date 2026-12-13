@@ -10,7 +10,8 @@ import { FileDropzone } from '../ui/FileDropzone';
 
 /**
  * Unggah bukti pembayaran (multipart `proof`) dengan progres dan validasi klien.
- * Dipakai saat MENUNGGU_PEMBAYARAN, DITOLAK, dan MENUNGGU_VERIFIKASI (ganti bukti).
+ * Dipakai saat MENUNGGU_PEMBAYARAN dan DITOLAK (unggah ulang). Status
+ * MENUNGGU_VERIFIKASI sengaja tidak bisa mengganti bukti; server menolaknya.
  */
 export function ProofUploader({
 	token,
@@ -44,6 +45,9 @@ export function ProofUploader({
 		},
 		onError: (error) => {
 			setProgress(undefined);
+			// Reset input file juga saat gagal: tanpa ini memilih file yang sama
+			// setelah jaringan putus tidak memicu event `change` lagi.
+			setResetToken((value) => value + 1);
 			if (error instanceof ApiError) {
 				setErrorMessage(error.message);
 				toast.error(error.message);

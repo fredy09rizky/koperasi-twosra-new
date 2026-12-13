@@ -208,10 +208,12 @@ export async function removeQrisImage(params: {
 	const { db, bucket, actor } = params;
 	const nowText = nowSql(params.now ?? new Date());
 	const existing = await getSettings(db);
+	// Kosongkan referensi dulu, baru hapus objek. Urutan sebaliknya bisa meninggalkan
+	// `qris_image_key` yang menunjuk objek yang sudah hilang bila update DB gagal.
+	await setQrisImageKey(db, null, actor, nowText);
 	if (existing?.qris_image_key) {
 		await bucket.delete(existing.qris_image_key).catch(() => undefined);
 	}
-	await setQrisImageKey(db, null, actor, nowText);
 	await insertAuditLogSafe(db, {
 		actor,
 		action: 'QRIS_IMAGE_DELETE',

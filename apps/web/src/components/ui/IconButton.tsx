@@ -29,7 +29,6 @@ export function IconButton({
 		<button
 			type={type}
 			aria-label={label}
-			title={label}
 			className={cn(
 				'inline-grid place-items-center rounded-full border transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50',
 				size === 'sm' ? 'h-8 w-8' : 'h-10 w-10',

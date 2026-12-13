@@ -15,6 +15,7 @@ import { ChartColumn, RefreshCw, TrendingUp } from 'lucide-react';
 import {
 	ORDER_STATUS_META,
 	formatRupiah,
+	formatRupiahCompact,
 	formatWibDate,
 	formatWibDateTime,
 	formatWibTime,
@@ -40,9 +41,6 @@ const PRESETS: readonly { id: RangePreset; label: string }[] = [
 	{ id: 'year', label: 'Tahun ini' },
 	{ id: 'custom', label: 'Kustom' }
 ];
-
-const compactRupiah = (value: number): string =>
-	`Rp${new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}`;
 
 const compactNumber = (value: number): string =>
 	new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -83,7 +81,7 @@ export function StatsPage() {
 		};
 	}, [preset, customFrom, customTo]);
 
-	const { data, isLoading, isError, refetch, isFetching } = useQuery({
+	const { data, dataUpdatedAt, isLoading, isError, refetch, isFetching } = useQuery({
 		queryKey: queryKeys.adminStats(range.from, range.to),
 		queryFn: () => api.stats({ from: range.from, to: range.to }),
 		staleTime: 60_000
@@ -260,7 +258,7 @@ export function StatsPage() {
 												tickLine={false}
 												width={54}
 												tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }}
-												tickFormatter={compactRupiah}
+												tickFormatter={formatRupiahCompact}
 											/>
 											<Tooltip
 												content={<ChartTooltip />}
@@ -442,13 +440,19 @@ export function StatsPage() {
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
 						<span className="inline-flex items-center gap-1">
 							<ChartColumn aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-							Diperbarui {formatWibTime(new Date().toISOString())} WIB
+							Diperbarui {formatWibTime(
+								new Date(dataUpdatedAt || Date.now()).toISOString()
+							)}{' '}
+							WIB
 						</span>
 						<span className="inline-flex items-center gap-1">
 							<TrendingUp aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
 							Tidak ada fee gateway: pendapatan kotor = bersih
 						</span>
-						<span>Data terakhir: {formatWibDateTime(new Date().toISOString())} WIB</span>
+						<span>
+							Data terakhir:{' '}
+							{formatWibDateTime(new Date(dataUpdatedAt || Date.now()).toISOString())} WIB
+						</span>
 					</div>
 				</>
 			) : null}

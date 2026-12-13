@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../types';
+import { isPlausibleOrderToken } from '@koperasi/shared';
 import { fail, getClientIp, ok } from '../lib/http';
 import { environmentOf } from '../lib/env';
 import { enforceRateLimit } from '../lib/rate-limit';
@@ -51,6 +52,10 @@ publicRoutes.get('/image-optimize', async (c) => {
 
 publicRoutes.get('/verify/:verificationToken', async (c) => {
 	const token = c.req.param('verificationToken');
+	// Tolak token berbentuk sampah sebelum menyentuh DB / menulis baris rate limit.
+	if (!isPlausibleOrderToken(token)) {
+		return fail(c, 404, 'NOT_FOUND', 'Tautan verifikasi tidak valid.');
+	}
 	// Kunci IP + token: verifikasi publik tidak saling mengunci antar siswa satu NAT.
 	const limited = await enforceRateLimit(c, 'verify-read', `${getClientIp(c)}:${token}`);
 	if (limited) return limited;

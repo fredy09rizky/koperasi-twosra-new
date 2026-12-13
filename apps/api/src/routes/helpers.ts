@@ -1,7 +1,28 @@
 import type { Context } from 'hono';
 import type { AppEnv } from '../types';
-import { fail } from '../lib/http';
+import { fail, type ApiErrorCode } from '../lib/http';
 import type { ServiceFailure } from '../services/result';
+
+/** Margin untuk overhead multipart (boundary + header bagian). */
+const MULTIPART_MARGIN_BYTES = 512 * 1024;
+
+/**
+ * Tolak body multipart yang jelas melebihi batas sebelum `formData()` diparse
+ * (hemat memori isolate). `null` berarti boleh lanjut.
+ */
+export function rejectOversizedUpload(
+	c: Context<AppEnv>,
+	maxBytes: number,
+	code: ApiErrorCode = 'VALIDATION_ERROR'
+): Response | null {
+	const declaredLength = Number(c.req.header('content-length') ?? 0);
+	if (!Number.isFinite(declaredLength) || declaredLength <= maxBytes + MULTIPART_MARGIN_BYTES) {
+		return null;
+	}
+	return fail(c, 413, code, `Ukuran file maksimal ${Math.round(maxBytes / (1024 * 1024))} MB.`, {
+		image: `Maksimal ${Math.round(maxBytes / (1024 * 1024))} MB`
+	});
+}
 
 /** Petakan kegagalan service ke envelope API. */
 export function respondFailure(c: Context<AppEnv>, failure: ServiceFailure): Response {

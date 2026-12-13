@@ -7,7 +7,7 @@ import {
 	PROOF_MIME_TYPES,
 	QRIS_LIMITS
 } from './domain';
-import { isValidWaNumber, normalizeWaNumber } from './format';
+import { isValidIsoDate, isValidWaNumber, normalizeWaNumber } from './format';
 
 // ---------------------------------------------------------------------------
 // Primitive
@@ -34,7 +34,16 @@ export const waNumberSchema = z
 	.refine((value) => isValidWaNumber(value), 'Nomor WhatsApp tidak valid (contoh: 081234567890)')
 	.refine((value) => PHONE_REGEX.test(value), 'Nomor WhatsApp tidak valid (contoh: 081234567890)');
 
-export const isoDateSchema = z.string().trim().regex(ISO_DATE_REGEX, 'Format tanggal harus YYYY-MM-DD');
+/**
+ * Tanggal kalender YYYY-MM-DD.
+ * Regex saja tidak cukup: `2026-13-01` atau `2026-02-30` akan menjadi `Invalid Date`
+ * di backend (500) atau bergeser ke bulan berikutnya (filter salah).
+ */
+export const isoDateSchema = z
+	.string()
+	.trim()
+	.regex(ISO_DATE_REGEX, 'Format tanggal harus YYYY-MM-DD')
+	.refine(isValidIsoDate, 'Tanggal tidak valid di kalender');
 
 export const productCodeSchema = z
 	.string()

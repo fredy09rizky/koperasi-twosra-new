@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { productInputSchema, toFieldErrors } from '@koperasi/shared';
+import { LIMITS, productInputSchema, toFieldErrors } from '@koperasi/shared';
 import type { AppEnv } from '../types';
 import { fail, ok, readJson } from '../lib/http';
 import {
@@ -9,7 +9,7 @@ import {
 	updateProductService,
 	uploadProductImage
 } from '../services/products';
-import { formValue, parsePositiveInt, readFormData, respondFailure } from './helpers';
+import { formValue, parsePositiveInt, readFormData, rejectOversizedUpload, respondFailure } from './helpers';
 
 const adminProductRoutes = new Hono<AppEnv>();
 
@@ -29,6 +29,8 @@ adminProductRoutes.post('/', async (c) => {
 });
 
 adminProductRoutes.post('/image', async (c) => {
+	const tooLarge = rejectOversizedUpload(c, LIMITS.PRODUCT_IMAGE_MAX_BYTES);
+	if (tooLarge) return tooLarge;
 	const form = await readFormData(c);
 	if (!form) return fail(c, 422, 'VALIDATION_ERROR', 'Unggah gambar dengan field "image".');
 	const result = await uploadProductImage(c.env.BUCKET, formValue(form, 'image'));

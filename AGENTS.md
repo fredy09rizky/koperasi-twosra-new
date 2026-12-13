@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: aturan cepat untuk AI agent yang mulai bekerja di repo ini
 
@@ -49,6 +49,12 @@ Jika dokumen saling bertentangan:
 - rate limit: endpoint tulis/administratif per IP (`order-create` 60/10m, `proof-upload` 30/10m),
   endpoint baca per **IP + token** (`order-read`/`verify-read` 120/10m) agar NAT sekolah aman.
 - unggahan divalidasi MIME **dan** magic bytes.
+- `/api/image-optimize` juga memvalidasi magic bytes isi gambar; header `Content-Type` sumber
+  tidak boleh dipercaya sendirian.
+- pencarian admin memakai `LIKE ? ESCAPE '\'`; jangan menambah `%`/`_` mentah ke SQL.
+- token pesanan/verifikasi divalidasi bentuknya (`isPlausibleOrderToken`) sebelum rate limit.
+- CSV meng-escape sel berpotensi formula (`=`, `+`, `-`, `@`, tab, CR) dengan apostrof.
+- approve yang gagal memotong stok wajib memberi audit + alert, jangan hanya `logger.error`.
 - header keamanan dokumen HTML/aset statis berasal dari `apps/web/public/_headers` (CSP,
   `X-Frame-Options: DENY`, HSTS). Jangan menghapus atau melonggarkannya tanpa analisis.
 - respons JSON `/api/*` memakai `Cache-Control: no-store`; jangan menambahkan cache publik untuk

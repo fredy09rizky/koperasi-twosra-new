@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: model ancaman, kontrol keamanan, dan cara melaporkan masalah
 
@@ -30,9 +30,13 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 
 ### Stok
 
-- Reservasi stok memakai guard SQL (`WHERE available_stock >= qty`) sehingga dua checkout
+- Reservasi stok memakai guard SQL: `INSERT ... SELECT` hanya jalan bila
+  `products.stock − Σ reservasi RESERVED yang belum expired >= qty`, sehingga dua checkout
   bersamaan tidak bisa menjual unit yang sama.
 - Semua transisi status admin memakai compare-and-set; aksi ganda tidak berefek ganda.
+- Bila batch approve sudah commit tetapi potong stok gagal (mis. reservasi dilepas cron tepat
+  sebelum approve), sistem menulis audit `ORDER_APPROVE_STOCK_MISMATCH` + alert Telegram
+  topic `Security`; koreksi stok fisik tetap manual.
 
 ### Bukti pembayaran
 
@@ -49,6 +53,8 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 
 - Password disimpan sebagai PBKDF2-SHA256 (100.000 iterasi, salt 16 byte, WebCrypto).
 - JWT 1 jam di cookie `HttpOnly`, `Secure`, `SameSite=Strict`.
+- `JWT_SECRET` wajib ≥ 32 karakter **dan** ditolak bila masih berisi nilai contoh
+  (`.dev.vars.example`) ketika `ENVIRONMENT=production`.
 - Token membawa `sid` yang harus sama dengan `admin_users.active_session_id` (single session).
 - Login baru mengganti `sid`; sesi lama menerima `401 SESSION_REPLACED`.
 - Ganti password mengakhiri semua sesi dan menghapus cookie.
@@ -64,6 +70,9 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
   Respons `429` menyertakan header `Retry-After` + `retry_after_seconds`.
 - Respons JSON `/api/*` diberi `Cache-Control: no-store` (kecuali aset `/api/files/*` dan
   `/api/image-optimize` yang mengatur cache sendiri).
+- Token pesanan/verifikasi dengan bentuk tidak valid ditolak `404` sebelum rate limit, sehingga
+  penyerang tidak bisa menulis baris `rate_limit_windows` tanpa batas memakai token sampah
+  (tanpa menambah bypass atau mengubah kunci/limit).
 - Header: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`.
   `/api/*` mendapat CSP ketat dari Worker; **dokumen HTML & aset statis** mendapat CSP +
   `X-Frame-Options` + HSTS dari `apps/web/public/_headers` (diverifikasi lewat `curl -I`).
@@ -73,6 +82,7 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 ### Token & log
 
 - `lookup_token` dan `verification_token` adalah nilai acak berentropi tinggi; tidak bisa ditebak.
+- Bentuk token divalidasi (`^[A-Za-z0-9_-]{20,64}$`) sebelum query DB dan sebelum rate limit.
 - Token dimask saat masuk log (rewrite path di `middleware/request-logger.ts`); helper
   `maskSecret` tersedia untuk kebutuhan masking lain dan tidak menampilkan nilai penuh.
 - Nomor WA tidak pernah dikembalikan oleh endpoint verifikasi publik.
@@ -80,8 +90,16 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
 ### Unggahan lain
 
 - Gambar produk & foto QRIS: MIME + magic bytes + batas ukuran (3 MB / 1 MB).
+- Unggahan gambar produk/QRIS menolak `Content-Length` yang jelas melebihi batas **sebelum**
+  body multipart diparse (hemat memori isolate), sama seperti unggah bukti bayar.
 - `/api/image-optimize`: allowlist domain, `redirect: 'manual'`, blokir host lokal/IP privat,
-  wajib `content-type` gambar raster (JPG/PNG/WebP — SVG ditolak), batas ukuran respons 5 MB.
+  wajib `content-type` gambar raster (JPG/PNG/WebP — SVG ditolak), **magic bytes** isi gambar
+  diverifikasi sebelum diteruskan (header sumber tidak dipercaya), batas ukuran respons 5 MB.
+
+### Ekspor data
+
+- CSV memakai BOM UTF-8 + delimiter `;` yang ramah Excel; sel yang diawali `=`, `+`, `-`, `@`,
+  tab, atau CR diberi awalan apostrof agar tidak dieksekusi sebagai formula (CSV formula injection).
 
 ### Batasan yang Diketahui (menunggu keputusan)
 

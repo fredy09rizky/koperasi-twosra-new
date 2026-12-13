@@ -131,34 +131,41 @@ export async function uploadProof(params: ProofUploadParams): Promise<ServiceRes
 	const newExpiresAt = addHoursSql(now, PROOF_EXPIRY_HOURS);
 	// Status pesanan & masa berlaku reservasi diperbarui dalam satu batch agar
 	// tidak ada celah stok terlepas saat keduanya semestinya bergerak bersama.
-	const [updated] = await db.batch([
-		db
-			.prepare(
-				`UPDATE orders SET
-					status = 'MENUNGGU_VERIFIKASI',
-					proof_object_key = ?, proof_content_type = ?, proof_size = ?, proof_sha256 = ?,
-					proof_attempts = proof_attempts + 1, proof_uploaded_at = ?,
-					rejection_reason = NULL, expires_at = ?, updated_at = ?
-				 WHERE id = ?
-				   AND status IN ('MENUNGGU_PEMBAYARAN', 'DITOLAK')
-				   AND proof_attempts < ?`
-			)
-			.bind(
-				objectKey,
-				validation.mime,
-				validation.size,
-				sha256,
-				nowText,
-				newExpiresAt,
-				nowText,
-				order.id,
-				PROOF_MAX_ATTEMPTS
-			),
-		extendReservationsStmt(db, order.id, newExpiresAt)
-	]);
+	let updated: D1Result<unknown> | undefined;
+	try {
+		[updated] = await db.batch([
+			db
+				.prepare(
+					`UPDATE orders SET
+						status = 'MENUNGGU_VERIFIKASI',
+						proof_object_key = ?, proof_content_type = ?, proof_size = ?, proof_sha256 = ?,
+						proof_attempts = proof_attempts + 1, proof_uploaded_at = ?,
+						rejection_reason = NULL, expires_at = ?, updated_at = ?
+					 WHERE id = ?
+					   AND status IN ('MENUNGGU_PEMBAYARAN', 'DITOLAK')
+					   AND proof_attempts < ?`
+				)
+				.bind(
+					objectKey,
+					validation.mime,
+					validation.size,
+					sha256,
+					nowText,
+					newExpiresAt,
+					nowText,
+					order.id,
+					PROOF_MAX_ATTEMPTS
+				),
+			extendReservationsStmt(db, order.id, newExpiresAt)
+		]);
+	} catch (error) {
+		// Jangan tinggalkan objek R2 yatim bila transaksi DB gagal.
+		await bucket.delete(objectKey).catch(() => undefined);
+		throw error;
+	}
 
 	if (Number(updated?.meta.changes ?? 0) !== 1) {
-		await bucket.delete(objectKey);
+		await bucket.delete(objectKey).catch(() => undefined);
 		return failure(
 			409,
 			'CONFLICT',

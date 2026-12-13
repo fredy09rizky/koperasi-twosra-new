@@ -129,8 +129,26 @@ export async function approveOrder(
 	}
 
 	const stockUpdates = results.slice(2, 2 + items.length);
-	if (stockUpdates.some((result) => Number(result?.meta.changes ?? 0) !== 1)) {
-		logger.error('Sebagian stok gagal dipotong saat approve', { orderId });
+	const failedStock = items.filter((_item, index) => Number(stockUpdates[index]?.meta.changes ?? 0) !== 1);
+	if (failedStock.length > 0) {
+		// Batch sudah ter-commit sehingga pesanan tetap DIBAYAR. Jangan diam: stok fisik
+		// belum berkurang dan admin harus tahu untuk mengoreksi secara manual.
+		const codes = failedStock.map((item) => item.product_code).join(', ');
+		logger.error('Sebagian stok gagal dipotong saat approve', { orderId, products: codes });
+		notify('Security', 'Stok gagal dipotong saat approve', [
+			`Pesanan: ${orderId}`,
+			`Produk: ${codes}`,
+			'Aksi: pesanan sudah DIBAYAR; koreksi stok fisik produk tersebut secara manual.'
+		]);
+		await writeAudit(
+			db,
+			adminUsername,
+			'ORDER_APPROVE_STOCK_MISMATCH',
+			orderId,
+			`products=${codes}`,
+			ip,
+			nowText
+		);
 	}
 
 	await writeAudit(db, adminUsername, 'ORDER_APPROVE', orderId, `verified=${verifiedAmount}`, ip, nowText);

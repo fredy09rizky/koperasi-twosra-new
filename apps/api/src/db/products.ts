@@ -79,6 +79,8 @@ export async function createProduct(db: D1Database, input: ProductInput, nowSql:
  * Update produk dengan dua penjaga:
  * 1. stok baru tidak boleh lebih kecil dari reservasi aktif;
  * 2. bila ada reservasi aktif, field immutable (code/name/category/price) tidak boleh berubah.
+ * Kedua penjaga dihitung ulang **di dalam SQL yang sama** (bukan dari angka yang dibaca
+ * sebelumnya) agar reservasi yang masuk di antara dua langkah tetap terdeteksi.
  * Mengembalikan jumlah baris yang berubah (0 = konflik).
  */
 export async function updateProductGuarded(
@@ -86,7 +88,6 @@ export async function updateProductGuarded(
 	id: number,
 	input: ProductInput,
 	old: ProductRow,
-	activeReserved: number,
 	nowSql: string
 ): Promise<number> {
 	const result = await db
@@ -96,7 +97,11 @@ export async function updateProductGuarded(
 			 WHERE id = ?
 			   AND (SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations
 			        WHERE product_code = ? AND status = 'RESERVED' AND expires_at > ?) <= ?
-			   AND (? = 0 OR (code = ? AND name = ? AND category = ? AND price = ?))`
+			   AND (
+			   	(SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations
+			   	 WHERE product_code = ? AND status = 'RESERVED' AND expires_at > ?) = 0
+			   	OR (code = ? AND name = ? AND category = ? AND price = ?)
+			   )`
 		)
 		.bind(
 			input.code,
@@ -110,7 +115,8 @@ export async function updateProductGuarded(
 			old.code,
 			nowSql,
 			input.stock,
-			activeReserved,
+			old.code,
+			nowSql,
 			old.code,
 			old.name,
 			old.category,

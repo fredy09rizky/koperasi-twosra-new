@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: arah visual, token, komponen, dan aturan UI/UX
 
@@ -91,24 +91,24 @@ Font di-bundle lewat `@fontsource-variable/*` — **tidak ada CDN** (CSP ketat).
 Satu implementasi per komponen di `apps/web/src/components/ui/`. Dilarang menulis ulang gaya
 tombol/input/kartu di file halaman.
 
-| Komponen                      | Varian / state wajib                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `Button`                      | primary, secondary, outline, ghost, danger; sm/md/lg; hover, focus-visible, active, disabled, loading |
-| `IconButton`                  | `aria-label` wajib; ukuran 32/40; tooltip teks                                                        |
-| `Input`, `Textarea`, `Select` | label, hint, error inline, disabled, readonly; tanpa `title`                                          |
-| `Field`                       | label + hint + error + `aria-describedby`                                                             |
-| `Card`                        | outlined; header/body/footer; tanpa shadow                                                            |
-| `Badge`, `StatusBadge`        | memetakan `ORDER_STATUS_META` / `PICKUP_STATUS_META` ke tone semantik                                 |
-| `Modal`, `ConfirmDialog`      | focus trap, ESC, scroll lock, `role="dialog"` + `aria-modal`                                          |
-| `Table`                       | desktop tabel, mobile kartu; sortable; empty; loading skeleton                                        |
-| `EmptyState`                  | ikon, judul singkat, satu aksi                                                                        |
-| `Skeleton`, `Spinner`         | tanpa layout shift                                                                                    |
-| `PageHeader`                  | judul, deskripsi 1 baris, aksi utama                                                                  |
-| `Tabs`                        | keyboard arrow, `aria-selected`                                                                       |
-| `Pagination`                  | prev/next + nomor, disabled state                                                                     |
-| `Money`                       | format `Rp` konsisten + varian mono untuk struk                                                       |
-| `CopyButton`                  | umpan balik "Tersalin" lewat toast                                                                    |
-| `FileDropzone`                | drag & drop, klik, validasi tipe/ukuran, preview, progress, error                                     |
+| Komponen                      | Varian / state wajib                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `Button`                      | primary, secondary, outline, ghost, danger; sm/md/lg; hover, focus-visible, active, disabled, loading  |
+| `IconButton`                  | `aria-label` wajib; ukuran 32/40; tooltip teks                                                         |
+| `Input`, `Textarea`, `Select` | label, hint, error inline, disabled, readonly; tanpa `title`                                           |
+| `Field`                       | label + hint + error + `aria-describedby`                                                              |
+| `Card`                        | outlined; header/body/footer; tanpa shadow                                                             |
+| `Badge`, `StatusBadge`        | memetakan `ORDER_STATUS_META` / `PICKUP_STATUS_META` ke tone semantik                                  |
+| `Modal`, `ConfirmDialog`      | focus trap, ESC, scroll lock, `role="dialog"` + `aria-modal`                                           |
+| `Table`                       | desktop tabel, mobile kartu; empty; loading skeleton (sortir tabel belum ada; sortir hanya di katalog) |
+| `EmptyState`                  | ikon, judul singkat, satu aksi                                                                         |
+| `Skeleton`, `Spinner`         | tanpa layout shift                                                                                     |
+| `PageHeader`                  | judul, deskripsi 1 baris, aksi utama                                                                   |
+| `Tabs`                        | keyboard arrow, `aria-selected`                                                                        |
+| `Pagination`                  | prev/next + nomor, disabled state                                                                      |
+| `Money`                       | format `Rp` konsisten + varian mono untuk struk                                                        |
+| `CopyButton`                  | umpan balik "Tersalin" lewat toast                                                                     |
+| `FileDropzone`                | drag & drop, klik, validasi tipe/ukuran, preview, progress, error                                      |
 
 Feedback: satu sistem **toast + modal + inline error**. Tidak ada dialog native.
 
@@ -137,7 +137,8 @@ Feedback: satu sistem **toast + modal + inline error**. Tidak ada dialog native.
 - Semua input punya `<label>`; ikon-tombol punya `aria-label`.
 - `:focus-visible` ring memakai `--ring`, minimal 3px.
 - Status dinamis diumumkan lewat `aria-live="polite"`.
-- Target sentuh ≥ 44×44px di ponsel.
+- Target sentuh ≥ 44×44px di ponsel. **Status saat ini:** `IconButton` 32/40px, `Button` 36px,
+  `Tabs`/`Pagination` 36px — menaikkan ke 44px mengubah density dan menunggu keputusan desain.
 - Modal: fokus masuk ke elemen pertama, `Esc` menutup, fokus kembali ke pemicu.
 - Tidak ada informasi yang disampaikan hanya lewat warna.
 - Hormati `prefers-reduced-motion` (`--duration: 0ms`).
@@ -147,7 +148,8 @@ Feedback: satu sistem **toast + modal + inline error**. Tidak ada dialog native.
 
 - Rute admin di-lazy-load; bundel dipisah per area.
 - Gambar `loading="lazy"` + dimensi eksplisit untuk mencegah layout shift.
-- Font `woff2` variabel, di-preload; tidak ada request font eksternal.
+- Font `woff2` variabel di-bundle lewat `@fontsource-variable` dengan `font-display: swap`;
+  tidak ada request font eksternal. (Preload `<link>` belum dipasang.)
 - Animasi hanya `transform`/`opacity`.
 - Halaman siswa pertama harus bisa dipakai di koneksi sekolah yang lambat (< 3 detik di 3G).
 

@@ -15,6 +15,23 @@ type ModalProps = {
 };
 
 /**
+ * `body.has-modal` dipakai CSS untuk mengunci scroll. Beberapa overlay bisa
+ * terbuka bersamaan (mis. drawer + dialog konfirmasi), jadi pemakaiannya
+ * dihitung referensi — bukan dihapus oleh overlay pertama yang ditutup.
+ */
+let openOverlayCount = 0;
+
+export function lockBodyScroll(): void {
+	openOverlayCount += 1;
+	document.body.classList.add('has-modal');
+}
+
+export function unlockBodyScroll(): void {
+	openOverlayCount = Math.max(0, openOverlayCount - 1);
+	if (openOverlayCount === 0) document.body.classList.remove('has-modal');
+}
+
+/**
  * Dialog memakai elemen native `<dialog>`: focus trap, Esc, top layer, dan
  * pengembalian fokus otomatis dari browser. Tidak ada alert/confirm native.
  */
@@ -31,17 +48,27 @@ export function Modal({
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const titleId = useId();
 	const descriptionId = useId();
+	// Pemilik kunci scroll satu-satunya adalah efek `open` di bawah.
+	const lockedRef = useRef(false);
 
 	useEffect(() => {
 		const dialog = dialogRef.current;
 		if (!dialog) return;
 		if (open) {
 			if (!dialog.open) dialog.showModal();
-			document.body.classList.add('has-modal');
+			if (!lockedRef.current) {
+				lockBodyScroll();
+				lockedRef.current = true;
+			}
 		} else if (dialog.open) {
 			dialog.close();
-			document.body.classList.remove('has-modal');
 		}
+		return () => {
+			if (lockedRef.current) {
+				unlockBodyScroll();
+				lockedRef.current = false;
+			}
+		};
 	}, [open]);
 
 	useEffect(() => {
@@ -52,7 +79,6 @@ export function Modal({
 			onClose();
 		};
 		const handleClose = () => {
-			document.body.classList.remove('has-modal');
 			onClose();
 		};
 		dialog.addEventListener('cancel', handleCancel);
@@ -60,7 +86,6 @@ export function Modal({
 		return () => {
 			dialog.removeEventListener('cancel', handleCancel);
 			dialog.removeEventListener('close', handleClose);
-			document.body.classList.remove('has-modal');
 		};
 	}, [onClose]);
 

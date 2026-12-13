@@ -98,7 +98,7 @@ export async function updateProductService(
 		);
 	}
 
-	const changes = await updateProductGuarded(db, id, input, existing, activeReserved, nowText);
+	const changes = await updateProductGuarded(db, id, input, existing, nowText);
 	if (changes !== 1) {
 		return failure(409, 'CONFLICT', 'Produk berubah bersamaan dengan pesanan baru. Coba lagi.');
 	}

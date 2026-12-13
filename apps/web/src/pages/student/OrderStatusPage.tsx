@@ -151,10 +151,13 @@ export function OrderStatusPage() {
 					) : null}
 					{order.status === 'MENUNGGU_VERIFIKASI' ? (
 						<>
-							<WaitingPanel order={order} onChange={refresh} />
+							<WaitingPanel order={order} />
 							<p className="text-center text-xs text-text-muted">
-								Diperbarui {formatWibTime(new Date().toISOString())} WIB · diperiksa otomatis
-								tiap 20 detik
+								Diperbarui{' '}
+								{formatWibTime(
+									new Date(orderQuery.dataUpdatedAt || Date.now()).toISOString()
+								)}{' '}
+								WIB · diperiksa otomatis tiap 20 detik
 							</p>
 						</>
 					) : null}

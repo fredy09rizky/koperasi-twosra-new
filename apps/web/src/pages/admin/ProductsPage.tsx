@@ -46,6 +46,8 @@ export function ProductsPage() {
 			toast.success('Produk dihapus');
 			setDeleting(null);
 			void queryClient.invalidateQueries({ queryKey: queryKeys.adminProducts });
+			// Katalog siswa memakai cache terpisah.
+			void queryClient.invalidateQueries({ queryKey: queryKeys.products });
 		},
 		onError: (error) => {
 			setDeleting(null);

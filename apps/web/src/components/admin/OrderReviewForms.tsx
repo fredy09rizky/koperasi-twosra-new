@@ -66,6 +66,11 @@ export function ApproveForm({ order, disabled = false }: { order: AdminOrderDeta
 
 	const handleSubmit = () => {
 		setConflict(null);
+		if (!amount.trim()) {
+			setErrors({ verified_amount: 'Nominal diterima wajib diisi' });
+			document.getElementById('verified-amount')?.focus();
+			return;
+		}
 		const result = approvePaymentSchema.safeParse({
 			verified_amount: amount,
 			note: note.trim() ? note.trim() : undefined,

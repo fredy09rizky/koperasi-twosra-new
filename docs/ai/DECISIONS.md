@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: alasan desain yang tidak boleh diubah tanpa berpikir ulang
 
@@ -292,3 +292,36 @@ asli (`onError`) bila optimizer menolak (domain tidak di allowlist, SVG, terlalu
 **Konsekuensi.** Ukuran gambar lebih kecil dan domain tetap dibatasi allowlist + proteksi SSRF.
 Biaya: butuh `IMAGE_ALLOWED_DOMAINS` yang benar; gambar dari domain baru harus ditambahkan lewat
 pengaturan, bukan menonaktifkan fallback/allowlist.
+
+---
+
+## D-021 — Hardening hasil audit lanjutan (tanpa mengubah aturan bisnis)
+
+**Konteks.** Audit menyeluruh menemukan beberapa celah kecil yang tidak memerlukan keputusan
+produk: validasi tanggal yang bisa menghasilkan `500`, wildcard `LIKE` yang tidak di-escape,
+`Content-Type` sumber gambar yang dipercaya sendirian, token sampah yang tetap menulis baris
+rate limit, guard reservasi yang bisa memperpanjang stok melebihi masa pesanan, dan kegagalan
+potong stok yang senyap.
+
+**Keputusan.**
+
+1. `isoDateSchema` memvalidasi tanggal kalender (`isValidIsoDate`), bukan hanya regex.
+2. Pencarian admin memakai `LIKE ? ESCAPE '\'` dengan `%`/`_`/`\` di-escape.
+3. `/api/image-optimize` memeriksa magic bytes isi gambar; `Content-Type` sumber tidak dipercaya.
+4. Token pesanan/verifikasi divalidasi bentuknya sebelum rate limit (404), tanpa menambah bypass
+   atau mengubah kunci/limit `RATE_LIMITS`.
+5. `extendReservationsStmt` dijaga `orders.status='MENUNGGU_VERIFIKASI'` **dan** `orders.expires_at`
+   yang baru, sehingga balapan unggahan tidak memperpanjang reservasi sendirian.
+6. Guard immutability produk dihitung ulang di dalam SQL `UPDATE` (bukan dari nilai baca sebelumnya).
+7. Approve yang gagal memotong stok menulis audit `ORDER_APPROVE_STOCK_MISMATCH` + alert Telegram
+   `Security`; transaksi tetap commit dan koreksi stok dilakukan manual.
+8. `JWT_SECRET` dengan nilai contoh ditolak saat `ENVIRONMENT=production`.
+9. CSV meng-escape sel yang berpotensi formula (`=`, `+`, `-`, `@`, tab, CR).
+10. Frontend: unduhan QR/CSV tidak me-revoke object URL sebelum unduhan, unggahan bukti me-reset
+    input saat gagal, `has-modal` dihitung referensi, tombol simpan pengaturan dipisah per kartu,
+    validasi nama domain gambar tidak menolak saat policy belum termuat.
+
+**Konsekuensi.** Tidak ada perubahan kontrak status pesanan, stok, atau rate limit. Biaya: beberapa
+test baru untuk mengunci perilaku (109 test `apps/api`), dan catatan risiko yang masih terbuka
+(index `(status, paid_at)`, ekspor CSV tanpa batas, koreksi stok manual) tercatat di
+`docs/ai/CURRENT_STATE.md` §4.

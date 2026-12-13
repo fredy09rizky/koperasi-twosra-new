@@ -21,6 +21,7 @@ import { isDarkMode, useTheme } from '../../lib/theme';
 import { useToast } from '../../lib/toast';
 import { cn } from '../../lib/cn';
 import { IconButton } from '../ui/IconButton';
+import { lockBodyScroll, unlockBodyScroll } from '../ui/Modal';
 
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; badge?: number };
 
@@ -100,7 +101,7 @@ export function AdminLayout() {
 
 	useEffect(() => {
 		if (!drawerOpen) return;
-		document.body.classList.add('has-modal');
+		lockBodyScroll();
 		closeButtonRef.current?.focus();
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') setDrawerOpen(false);
@@ -108,7 +109,7 @@ export function AdminLayout() {
 		window.addEventListener('keydown', onKeyDown);
 		return () => {
 			window.removeEventListener('keydown', onKeyDown);
-			document.body.classList.remove('has-modal');
+			unlockBodyScroll();
 		};
 	}, [drawerOpen]);
 

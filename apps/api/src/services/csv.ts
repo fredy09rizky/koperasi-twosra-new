@@ -36,13 +36,18 @@ export type CsvOrderRow = {
 	pickup_status: string;
 };
 
-/** Escape RFC-4180: bungkus dengan kutip bila mengandung delimiter/kutip/newline. */
+/**
+ * Escape RFC-4180: bungkus dengan kutip bila mengandung delimiter/kutip/newline.
+ * Nilai yang dibuka Excel sebagai formula (`=`, `+`, `-`, `@`, tab, CR) diberi
+ * awalan apostrof agar tidak dieksekusi (CSV formula injection).
+ */
 export function csvEscape(value: string): string {
 	const text = String(value ?? '');
-	if (text.includes(CSV_DELIMITER) || text.includes('"') || text.includes('\n') || text.includes('\r')) {
-		return `"${text.replace(/"/g, '""')}"`;
+	const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+	if (safe.includes(CSV_DELIMITER) || safe.includes('"') || safe.includes('\n') || safe.includes('\r')) {
+		return `"${safe.replace(/"/g, '""')}"`;
 	}
-	return text;
+	return safe;
 }
 
 /** Nomor WA dibuat formula `="62..."` agar Excel tidak mengubahnya jadi notasi ilmiah. */

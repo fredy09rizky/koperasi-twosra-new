@@ -15,7 +15,13 @@ import {
 	RefreshCw,
 	TriangleAlert
 } from 'lucide-react';
-import { formatRupiah, formatWibDate, formatWibDateTime, normalizeWaNumber } from '@koperasi/shared';
+import {
+	formatRupiah,
+	formatWibDate,
+	formatWibDateTime,
+	isValidWaNumber,
+	normalizeWaNumber
+} from '@koperasi/shared';
 import type { PaymentInstructionDto, StudentOrderDto } from '@koperasi/shared';
 import { ApiError, api, urls } from '../../lib/api';
 import { downloadOrderReceipt } from '../../lib/pdf';
@@ -37,7 +43,7 @@ import { ProofUploader } from './ProofUploader';
 function waLink(waNumber: string | null | undefined, message: string): string | null {
 	if (!waNumber) return null;
 	const normalized = normalizeWaNumber(waNumber);
-	if (!/^08\d{7,12}$/.test(normalized)) return null;
+	if (!isValidWaNumber(normalized)) return null;
 	return `https://wa.me/${normalized.replace(/^0/, '62')}?text=${encodeURIComponent(message)}`;
 }
 
@@ -188,8 +194,12 @@ export function PaymentPanel({
 		const anchor = document.createElement('a');
 		anchor.href = objectUrl;
 		anchor.download = `QRIS-${order.id}.svg`;
+		// Anchor harus ada di DOM dan URL belum boleh di-revoke saat click(); Firefox/Safari
+		// membatalkan unduhan bila objek URL sudah dilepas sebelum unduhan dimulai.
+		document.body.appendChild(anchor);
 		anchor.click();
-		URL.revokeObjectURL(objectUrl);
+		anchor.remove();
+		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 		toast.success('QR diunduh');
 	};
 
@@ -335,12 +345,19 @@ export function PaymentPanel({
 			</Card>
 
 			<Card padding="lg">
-				<ProofUploader
-					token={order.lookup_token}
-					title="Unggah bukti pembayaran"
-					hint="Foto/screenshot bukti transfer, JPG/PNG/WebP maksimal 3 MB"
-					onUploaded={onChange}
-				/>
+				{order.can_upload_proof ? (
+					<ProofUploader
+						token={order.lookup_token}
+						title="Unggah bukti pembayaran"
+						hint="Foto/screenshot bukti transfer, JPG/PNG/WebP maksimal 3 MB"
+						onUploaded={onChange}
+					/>
+				) : (
+					<Alert tone="warning" title="Bukti tidak dapat diunggah">
+						Batas waktu pembayaran sudah lewat atau batas unggahan sudah tercapai. Muat ulang
+						status pesanan; bila stokmu masih ditahan, hubungi admin koperasi.
+					</Alert>
+				)}
 			</Card>
 
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -383,9 +400,12 @@ export function PaymentPanel({
 	);
 }
 
-/** Panel MENUNGGU_VERIFIKASI: menunggu admin, pratinjau bukti, opsi ganti bukti. */
-export function WaitingPanel({ order, onChange }: { order: StudentOrderDto; onChange: () => void }) {
-	const [showReplace, setShowReplace] = useState(false);
+/**
+ * Panel MENUNGGU_VERIFIKASI: menunggu admin dan pratinjau bukti.
+ * Ganti bukti belum diizinkan pada status ini (server menolak dengan
+ * `409 INVALID_ORDER_STATUS`); siswa menunggu keputusan admin dulu.
+ */
+export function WaitingPanel({ order }: { order: StudentOrderDto }) {
 	const proofUrl = `${urls.orderProof(order.lookup_token)}?v=${encodeURIComponent(order.proof_uploaded_at ?? '')}`;
 
 	return (
@@ -426,22 +446,6 @@ export function WaitingPanel({ order, onChange }: { order: StudentOrderDto; onCh
 							Klik gambar untuk membuka ukuran penuh.
 						</p>
 					</>
-				) : null}
-				{order.can_upload_proof ? (
-					<div className="mt-3">
-						<Button variant="secondary" onClick={() => setShowReplace((value) => !value)}>
-							{showReplace ? 'Tutup' : 'Ganti bukti'}
-						</Button>
-					</div>
-				) : null}
-				{showReplace && order.can_upload_proof ? (
-					<div className="mt-3">
-						<ProofUploader
-							token={order.lookup_token}
-							hint="Unggah ulang bila foto sebelumnya kurang jelas."
-							onUploaded={onChange}
-						/>
-					</div>
 				) : null}
 			</Card>
 		</div>

@@ -160,6 +160,14 @@ export async function findOtherOrderWithProofHash(
 	return row?.id ?? null;
 }
 
+/**
+ * Escape wildcard LIKE pada kata kunci pencarian admin.
+ * Tanpa ini, siswa bisa "menemukan" seluruh tabel hanya dengan mengetik `%` atau `_`.
+ */
+export function escapeLikePattern(value: string): string {
+	return `%${String(value).replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
 function buildWhere(filter: Omit<OrderListFilter, 'limit' | 'offset'>): {
 	clause: string;
 	binds: unknown[];
@@ -172,8 +180,10 @@ function buildWhere(filter: Omit<OrderListFilter, 'limit' | 'offset'>): {
 		binds.push(filter.status);
 	}
 	if (filter.search) {
-		const like = `%${filter.search}%`;
-		conditions.push('(customer_name LIKE ? OR id LIKE ? OR wa_number LIKE ?)');
+		const like = escapeLikePattern(filter.search);
+		conditions.push(
+			`(customer_name LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\' OR wa_number LIKE ? ESCAPE '\\')`
+		);
 		binds.push(like, like, like);
 	}
 	if (filter.fromSql) {

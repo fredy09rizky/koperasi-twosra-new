@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Moon, Search, ShoppingCart, Sun, Volume2, VolumeX } from 'lucide-react';
-import { formatWaNumber, normalizeWaNumber } from '@koperasi/shared';
+import { formatWaNumber, isValidWaNumber, normalizeWaNumber } from '@koperasi/shared';
 import { api } from '../../lib/api';
 import { queryKeys } from '../../lib/query';
 import { useCart } from '../../lib/cart';
@@ -84,7 +84,6 @@ function StudentHeader() {
 					<Link
 						to="/lacak"
 						aria-label="Lacak pesanan"
-						title="Lacak pesanan"
 						className="grid h-10 w-10 place-items-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-text md:hidden"
 					>
 						<Search aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
@@ -152,7 +151,10 @@ function StudentFooter() {
 				? 'Sedang menerima pesanan'
 				: 'Sementara ditutup';
 
-	const waNumber = store?.admin_wa_number ? normalizeWaNumber(store.admin_wa_number) : null;
+	const waNumber =
+		store?.admin_wa_number && isValidWaNumber(store.admin_wa_number)
+			? normalizeWaNumber(store.admin_wa_number)
+			: null;
 	const waDisplay = store?.admin_wa_number ? formatWaNumber(store.admin_wa_number) : null;
 	const waHref = waNumber
 		? `https://wa.me/${waNumber.replace(/^0/, '62')}?text=${encodeURIComponent('Halo admin Koperasi TWOSRA, saya ingin bertanya.')}`

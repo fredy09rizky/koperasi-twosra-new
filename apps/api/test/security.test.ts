@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { collectEnvProblems } from '../src/lib/env';
+import { isPlausibleOrderToken, isoDateSchema } from '@koperasi/shared';
 import type { Bindings } from '../src/types';
 import {
 	isBlockedHostname,
@@ -56,5 +58,54 @@ describe('image-optimizer policy', () => {
 		expect(sanitizeFileKey('../secret')).toBeNull();
 		expect(sanitizeFileKey('a/b.png')).toBeNull();
 		expect(sanitizeFileKey('')).toBeNull();
+	});
+});
+
+describe('validasi tanggal kalender', () => {
+	it('menerima tanggal yang benar-benar ada di kalender', () => {
+		expect(isoDateSchema.safeParse('2026-12-13').success).toBe(true);
+		expect(isoDateSchema.safeParse('2026-02-28').success).toBe(true);
+	});
+
+	it('menolak bulan/hari di luar kalender agar tidak berakhir 500 atau bergeser', () => {
+		expect(isoDateSchema.safeParse('2026-13-01').success).toBe(false);
+		expect(isoDateSchema.safeParse('2026-02-30').success).toBe(false);
+		expect(isoDateSchema.safeParse('13-12-2026').success).toBe(false);
+	});
+});
+
+describe('validasi environment', () => {
+	const base = { ENVIRONMENT: 'production', JWT_SECRET: 'x'.repeat(40) } as Bindings;
+
+	it('menolak JWT_SECRET acak-panjang tapi masih nilai contoh di production', () => {
+		const problems = collectEnvProblems({
+			...base,
+			JWT_SECRET: 'ganti-dengan-secret-acak-minimal-32-karakter-untuk-development'
+		} as Bindings);
+		expect(problems.join(' ')).toContain('nilai contoh');
+	});
+
+	it('menerima secret acak di production dan tidak menolak nilai contoh di development', () => {
+		expect(collectEnvProblems({ ...base, JWT_SECRET: 'Zx9'.repeat(14) } as Bindings)).toEqual([]);
+		expect(
+			collectEnvProblems({
+				ENVIRONMENT: 'development',
+				JWT_SECRET: 'ganti-dengan-secret-acak-minimal-32-karakter-untuk-development'
+			} as Bindings)
+		).toEqual([]);
+	});
+});
+
+describe('bentuk token pesanan', () => {
+	it('menerima token base64url sepanjang yang dihasilkan server', () => {
+		expect(isPlausibleOrderToken('a'.repeat(32))).toBe(true);
+		expect(isPlausibleOrderToken('AbC-123_xyz'.padEnd(24, 'Q'))).toBe(true);
+	});
+
+	it('menolak token kosong, terlalu pendek, atau berisi karakter aneh', () => {
+		expect(isPlausibleOrderToken('')).toBe(false);
+		expect(isPlausibleOrderToken('pendek')).toBe(false);
+		expect(isPlausibleOrderToken('<script>alert(1)</script>')).toBe(false);
+		expect(isPlausibleOrderToken('a'.repeat(80))).toBe(false);
 	});
 });

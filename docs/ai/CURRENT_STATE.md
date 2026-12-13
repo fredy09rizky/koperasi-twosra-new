@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: status aktif proyek, area sensitif, dan risiko terkini
 
@@ -26,6 +26,9 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
 | Rate limit tulis per IP / baca per `IP + token`                    | aktif                          |
 | Retensi bukti R2 (`proofs/`, lifecycle 180 hari)                   | diputuskan: lifecycle 180 hari |
 | Payment gateway                                                    | **dihapus permanen**           |
+| Pencarian admin aman wildcard (`LIKE ... ESCAPE`)                  | aktif                          |
+| `/api/image-optimize` memvalidasi magic bytes isi gambar           | aktif                          |
+| Validasi tanggal kalender pada filter/daftar pesanan               | aktif                          |
 
 ## 2. Keputusan Stabil
 
@@ -55,6 +58,9 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
 - `createOrderSchema` strict: field asing (mis. `total`) ditolak `422`; `override_mismatch` wajib boolean
 - antrean `MENUNGGU_VERIFIKASI` diurutkan `created_at ASC`; status lain `DESC`
 - unggah bukti memperpanjang reservasi dalam satu batch dengan `orders.expires_at`
+- perpanjangan reservasi dijaga `EXISTS orders.status='MENUNGGU_VERIFIKASI'` **dan**
+  `orders.expires_at` yang baru, sehingga balapan dua unggahan tidak memperpanjang stok
+  melebihi masa berlaku pesanan
 - respons `429` menyertakan header `Retry-After` + `retry_after_seconds`
 - mutasi React Query (`retry: false`) untuk mencegah pesanan/unggahan ganda saat jaringan putus
 - daftar admin & ekspor CSV tetap utuh untuk > 100 pesanan (item diambil per 90 id)
@@ -65,7 +71,19 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
   `pnpm exec wrangler r2 bucket lifecycle add koperasi-media proofs-180d "proofs/" --expire-days 180`
 - `GET /api/image-optimize` dipakai `ProductImage` untuk `image_url` eksternal `http(s)` di katalog,
   keranjang, dan tabel produk admin, dengan fallback ke URL asli bila optimizer menolak
+- `/api/image-optimize` memeriksa **magic bytes** isi gambar (JPG/PNG/WebP) sebelum meneruskan,
+  jadi `Content-Type` dari server sumber tidak dipercaya sendirian
 - dark mode aktif penuh (`apps/web/src/styles/tokens.css`, `apps/web/src/lib/theme.ts`, toggle layout)
+- pencarian admin memakai `LIKE ? ESCAPE '\'` sehingga `%`/`_` dari kata kunci tidak
+  mencocokkan seluruh tabel
+- `isoDateSchema` memvalidasi tanggal kalender (`2026-13-01`/`2026-02-30` ditolak `422`, bukan 500)
+- token pesanan/verifikasi yang bentuknya tidak masuk akal ditolak `404` **sebelum** rate limit,
+  sehingga token sampah tidak menulis baris `rate_limit_windows`
+- `JWT_SECRET` yang masih berisi nilai contoh ditolak saat `ENVIRONMENT=production`
+- approve yang gagal memotong stok tidak lagi senyap: dicatat sebagai audit
+  `ORDER_APPROVE_STOCK_MISMATCH` + alert Telegram topic `Security`
+- tombol "Simpan status toko" dan "Simpan QRIS" menyimpan bagiannya masing-masing, sehingga
+  menutup toko darurat tidak terblokir oleh string QRIS yang belum valid
 
 ## 3. Area Sensitif
 
@@ -92,6 +110,12 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
 - **Nomor WA admin** disimpan di `app_settings` dan ditampilkan publik — pastikan memang nomor
   yang boleh dihubungi siswa.
 - **D1 free tier**: pantau baris dibaca/hari bila trafik naik (indeks sudah dipasang untuk query utama).
+- **Tidak ada index `(status, paid_at)`**: query statistik & ekspor memindai baris `DIBAYAR`;
+  usulan migration `0003` menunggu keputusan (lihat `docs/ai/DECISIONS.md`).
+- **Ekspor CSV tanpa batas baris**: seluruh pesanan lunas dimuat ke memori Worker; perlu
+  paginasi/streaming bila jumlah pesanan lunas tumbuh besar.
+- **Approve yang gagal memotong stok** tetap meninggalkan pesanan `DIBAYAR`; sistem hanya
+  memberi alert + audit, koreksi stok fisik masih manual.
 
 ## 5. Perintah Verifikasi
 

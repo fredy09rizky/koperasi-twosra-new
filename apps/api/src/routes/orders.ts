@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { LIMITS, createOrderSchema, toFieldErrors } from '@koperasi/shared';
+import { LIMITS, createOrderSchema, isPlausibleOrderToken, toFieldErrors } from '@koperasi/shared';
 import type { AppEnv } from '../types';
 import { fail, getClientIp, ok, readJson } from '../lib/http';
 import { enforceRateLimit } from '../lib/rate-limit';
@@ -35,6 +35,10 @@ orderRoutes.post('/orders', async (c) => {
 
 orderRoutes.get('/orders/:lookupToken', async (c) => {
 	const token = c.req.param('lookupToken');
+	// Tolak token berbentuk sampah sebelum menyentuh DB / menulis baris rate limit.
+	if (!isPlausibleOrderToken(token)) {
+		return fail(c, 404, 'NOT_FOUND', 'Pesanan tidak ditemukan.');
+	}
 	// Kunci IP + token: siswa di balik NAT sekolah tidak saling mengunci kuota.
 	const limited = await enforceRateLimit(c, 'order-read', `${getClientIp(c)}:${token}`);
 	if (limited) return limited;
@@ -57,6 +61,9 @@ orderRoutes.get('/orders/:lookupToken', async (c) => {
 });
 
 orderRoutes.post('/orders/:lookupToken/proof', async (c) => {
+	if (!isPlausibleOrderToken(c.req.param('lookupToken'))) {
+		return fail(c, 404, 'NOT_FOUND', 'Pesanan tidak ditemukan.');
+	}
 	const limited = await enforceRateLimit(c, 'proof-upload');
 	if (limited) return limited;
 
@@ -92,6 +99,9 @@ orderRoutes.post('/orders/:lookupToken/proof', async (c) => {
 
 orderRoutes.get('/orders/:lookupToken/proof', async (c) => {
 	const token = c.req.param('lookupToken');
+	if (!isPlausibleOrderToken(token)) {
+		return fail(c, 404, 'NOT_FOUND', 'Pesanan tidak ditemukan.');
+	}
 	const limited = await enforceRateLimit(c, 'order-read', `${getClientIp(c)}:${token}`);
 	if (limited) return limited;
 
@@ -110,6 +120,9 @@ orderRoutes.get('/orders/:lookupToken/proof', async (c) => {
 
 orderRoutes.post('/orders/:lookupToken/cancel', async (c) => {
 	const token = c.req.param('lookupToken');
+	if (!isPlausibleOrderToken(token)) {
+		return fail(c, 404, 'NOT_FOUND', 'Pesanan tidak ditemukan.');
+	}
 	const limited = await enforceRateLimit(c, 'order-read', `${getClientIp(c)}:${token}`);
 	if (limited) return limited;
 

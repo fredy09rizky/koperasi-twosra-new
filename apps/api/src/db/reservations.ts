@@ -57,6 +57,8 @@ export async function sweepExpiredReservations(db: D1Database, nowSql: string): 
  * Perpanjang reservasi RESERVED milik satu pesanan (setelah bukti diunggah).
  * Dikembalikan sebagai statement agar ikut dalam batch yang sama dengan update
  * `orders.expires_at`, sehingga stok tidak bisa lepas di antara dua tulisan.
+ * Guard `EXISTS ... o.expires_at = ?` memastikan reservasi tidak diperpanjang bila
+ * update pesanan pada batch yang sama ternyata tidak berubah (mis. balapan unggahan).
  */
 export function extendReservationsStmt(
 	db: D1Database,
@@ -64,8 +66,15 @@ export function extendReservationsStmt(
 	expiresAt: string
 ): D1PreparedStatement {
 	return db
-		.prepare(`UPDATE stock_reservations SET expires_at = ? WHERE order_id = ? AND status = 'RESERVED'`)
-		.bind(expiresAt, orderId);
+		.prepare(
+			`UPDATE stock_reservations SET expires_at = ?
+			 WHERE order_id = ? AND status = 'RESERVED'
+			   AND EXISTS (
+			   	SELECT 1 FROM orders o
+			   	WHERE o.id = ? AND o.status = 'MENUNGGU_VERIFIKASI' AND o.expires_at = ?
+			   )`
+		)
+		.bind(expiresAt, orderId, orderId, expiresAt);
 }
 
 /** Lepas reservasi saat pesanan dibatalkan; dijaga status order DIBATALKAN. */

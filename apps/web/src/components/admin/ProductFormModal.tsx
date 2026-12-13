@@ -114,6 +114,8 @@ export function ProductFormModal({
 		onSuccess: () => {
 			toast.success(product ? 'Produk diperbarui' : 'Produk ditambahkan');
 			void queryClient.invalidateQueries({ queryKey: queryKeys.adminProducts });
+			// Katalog siswa memakai cache terpisah; tanpa ini harga/stok lama bisa tampil.
+			void queryClient.invalidateQueries({ queryKey: queryKeys.products });
 			onClose();
 		},
 		onError: (error) => {
@@ -141,7 +143,9 @@ export function ProductFormModal({
 		setServerError(null);
 		const allowedDomains = policy?.allowed_domains ?? [];
 		const trimmedImageUrl = form.imageUrl.trim();
-		if (trimmedImageUrl && !isAllowedImageUrl(trimmedImageUrl, allowedDomains)) {
+		// Bila policy belum termuat (lambat/gagal), jangan menolak URL valid secara salah:
+		// server tetap menegakkan allowlist saat URL dipakai.
+		if (policy && trimmedImageUrl && !isAllowedImageUrl(trimmedImageUrl, allowedDomains)) {
 			setErrors((prev) => ({ ...prev, image_url: 'URL gambar harus dari domain yang diizinkan' }));
 			return;
 		}

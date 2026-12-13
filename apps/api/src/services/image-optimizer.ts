@@ -1,6 +1,7 @@
 import { DEFAULT_IMAGE_ALLOWED_DOMAINS, IMAGE_OPTIMIZE_MAX_SOURCE_BYTES } from '../lib/constants';
 import type { Bindings } from '../types';
 import type { ApiStatus } from '../lib/http';
+import { detectImageType } from '../lib/magic-bytes';
 
 const MIN_SIZE = 64;
 const MAX_SIZE = 2000;
@@ -89,7 +90,7 @@ function clampInteger(raw: string | undefined, min: number, max: number, fallbac
 async function readBodyCapped(response: Response, maxBytes: number): Promise<Uint8Array | null> {
 	const declaredLength = Number(response.headers.get('content-length') ?? 0);
 	if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return null;
-	if (!response.body) return new Uint8Array(0);
+	if (!response.body) return null;
 
 	const reader = response.body.getReader();
 	const chunks: Uint8Array[] = [];
@@ -187,8 +188,15 @@ export async function optimizeImage(params: OptimizeParams): Promise<OptimizeOut
 	const body = await readBodyCapped(response, IMAGE_OPTIMIZE_MAX_SOURCE_BYTES);
 	if (!body) return { ok: false, status: 413, message: 'Ukuran gambar sumber melebihi batas aman.' };
 
+	// Header Content-Type dari server sumber tidak dipercaya sendirian: isi objek wajib
+	// benar-benar JPG/PNG/WebP (magic bytes), sama seperti validasi unggahan bukti bayar.
+	const detected = detectImageType(body);
+	if (!detected) {
+		return { ok: false, status: 415, message: 'Isi gambar sumber bukan JPG, PNG, atau WebP.' };
+	}
+
 	const headers = new Headers();
-	headers.set('Content-Type', contentType);
+	headers.set('Content-Type', detected.mime);
 	headers.set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
 	headers.set('X-Image-Optimized', '1');
 	headers.set('Vary', 'Accept');

@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: setup production, secret, migrasi database, dan operasional rutin
 
@@ -268,15 +268,16 @@ pertumbuhannya.
 
 ## 12. Troubleshooting
 
-| Gejala                                          | Penyebab umum                        | Solusi                                                                         |
-| ----------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `Environment validation failed: JWT_SECRET ...` | secret belum di-set                  | `pnpm exec wrangler secret put JWT_SECRET`                                     |
-| checkout `PAYMENT_NOT_CONFIGURED`               | string QRIS kosong                   | isi di Pengaturan → Validasi → Simpan                                          |
-| checkout `STORE_CLOSED`                         | toko ditutup                         | nyalakan **Toko buka**                                                         |
-| QRIS discan tapi nominal tidak muncul           | string QRIS yang diisi sudah dinamis | gunakan QRIS **statis** (tag 01 = 11)                                          |
-| unggah bukti 413                                | file > 3 MB                          | minta siswa kompres / gunakan screenshot                                       |
-| bukti 422                                       | MIME tidak cocok dengan isi file     | pastikan file benar-benar JPG/PNG/WebP                                         |
-| `429` saat checkout massal                      | batas tulis per IP 60/10 menit       | sesuai kebijakan; pantau antrean, pisahkan jaringan, atau tinjau `RATE_LIMITS` |
-| admin logout sendiri                            | login di perangkat lain              | perilaku normal (single session)                                               |
-| login admin gagal di http://127.0.0.1           | cookie `Secure` ditolak browser      | buka lewat `http://localhost:8787`                                             |
-| aset 404 setelah deploy                         | `pnpm build` belum jalan             | jalankan `pnpm deploy` (bukan `wrangler deploy` saja)                          |
+| Gejala                                          | Penyebab umum                           | Solusi                                                                                                              |
+| ----------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Environment validation failed: JWT_SECRET ...` | secret belum di-set                     | `pnpm exec wrangler secret put JWT_SECRET`                                                                          |
+| `JWT_SECRET masih memakai nilai contoh`         | secret disalin dari `.dev.vars.example` | buat nilai acak baru lalu `wrangler secret put JWT_SECRET` (nilai contoh ≥32 karakter tetapi ditolak di production) |
+| checkout `PAYMENT_NOT_CONFIGURED`               | string QRIS kosong                      | isi di Pengaturan → Validasi → Simpan                                                                               |
+| checkout `STORE_CLOSED`                         | toko ditutup                            | nyalakan **Toko buka**                                                                                              |
+| QRIS discan tapi nominal tidak muncul           | string QRIS yang diisi sudah dinamis    | gunakan QRIS **statis** (tag 01 = 11)                                                                               |
+| unggah bukti 413                                | file > 3 MB                             | minta siswa kompres / gunakan screenshot                                                                            |
+| bukti 422                                       | MIME tidak cocok dengan isi file        | pastikan file benar-benar JPG/PNG/WebP                                                                              |
+| `429` saat checkout massal                      | batas tulis per IP 60/10 menit          | sesuai kebijakan; pantau antrean, pisahkan jaringan, atau tinjau `RATE_LIMITS`                                      |
+| admin logout sendiri                            | login di perangkat lain                 | perilaku normal (single session)                                                                                    |
+| login admin gagal di http://127.0.0.1           | cookie `Secure` ditolak browser         | buka lewat `http://localhost:8787`                                                                                  |
+| aset 404 setelah deploy                         | `pnpm build` belum jalan                | jalankan `pnpm deploy` (bukan `wrangler deploy` saja)                                                               |

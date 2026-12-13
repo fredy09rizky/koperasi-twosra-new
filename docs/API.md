@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: kontrak REST antara Worker (`apps/api`) dan frontend (`apps/web`)
 
@@ -21,7 +21,7 @@
 | Autentikasi admin | Cookie `twosra_admin` (HttpOnly, Secure, SameSite=Strict) berisi JWT 1 jam.                                                                                                                                                                                                                         |
 | CSRF              | Semua `POST`/`PUT`/`PATCH`/`DELETE` wajib lolos cek `Origin`/`Referer` yang sama dengan origin request. **Tidak ada bypass header/secret**: satu-satunya pemanggil mutating adalah browser UI (cron tidak memanggil HTTP).                                                                          |
 | Rate limit        | D1 fixed-window. Lihat tabel per endpoint di §8. Respons `429` menyertakan header `Retry-After` (detik) dan `retry_after_seconds` di body.                                                                                                                                                          |
-| Cache             | Respons JSON `/api/*` memakai `Cache-Control: no-store`. Pengecualian: `/api/files/*` (`public, immutable`) dan `/api/image-optimize` (`public, max-age=86400`) mengatur cache sendiri.                                                                                                             |
+| Cache             | Respons JSON `/api/*` memakai `Cache-Control: no-store`. Pengecualian: `/api/files/*` (`public, immutable`) dan `/api/image-optimize` (`public, max-age=86400, stale-while-revalidate=604800`) mengatur cache sendiri.                                                                              |
 | Validasi ketat    | `POST /api/orders` memakai skema `strict`: field asing (mis. `total` kiriman browser) ditolak `422 VALIDATION_ERROR`, bukan diabaikan.                                                                                                                                                              |
 
 ## 2. Model Status Pesanan
@@ -157,6 +157,11 @@ Status pesanan untuk siswa (token rahasia, bukan ID pesanan).
 
 Rate limit: 120 / 10 menit / `IP + lookupToken`.
 
+Token yang bentuknya tidak masuk akal (bukan base64url 20–64 karakter, mis. hasil fuzz/HTML)
+ditolak `404 NOT_FOUND` **sebelum** rate limit dijalankan, sehingga token sampah tidak membuat
+baris `rate_limit_windows`. Bentuk token berasal dari server: `lookup_token` 32 karakter,
+`verification_token` 24 karakter.
+
 ```json
 {
   "success": true,
@@ -242,6 +247,7 @@ Rate limit: 120 / 10 menit / `IP + lookupToken` (namespace `order-read`).
 Verifikasi publik. Tidak mengekspos nomor WA, alamat, atau token lain.
 Token tidak dikenal → `404 NOT_FOUND` (frontend menampilkan "struk tidak ditemukan"), bukan
 respons `valid: false` agar tidak ada beda perlakuan antara "salah token" dan "token tidak ada".
+Token dengan bentuk tidak valid juga ditolak `404` sebelum rate limit (lihat `GET /api/orders/:lookupToken`).
 
 Rate limit: 120 / 10 menit / `IP + verificationToken`.
 
@@ -274,6 +280,7 @@ Rate limit: 60 / 10 menit / IP.
 - Hanya `http(s)`; host localhost/IP privat (10/8, 127/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10), `.local`, `.internal`, dan literal IPv6 diblokir (`400`).
 - Host harus cocok dengan `IMAGE_ALLOWED_DOMAINS` (default `images.pexels.com,i.ibb.co`); daftar aktif tersedia lewat `GET /api/admin/image-policy`. Domain di luar allowlist → `403 FORBIDDEN`.
 - Sumber wajib `content-type: image/*` **dan** raster `image/jpeg|image/png|image/webp`; SVG/tipe lain → `415`.
+- Isi respons sumber juga wajib lolos **magic bytes** JPG/PNG/WebP; `Content-Type` dari server sumber tidak dipercaya sendirian → `415`.
 - Batas ukuran sumber 5 MB (`413`), timeout fetch 8 detik, redirect tidak diikuti (`400`), gagal fetch → `502`.
 
 ## 4. Endpoint Admin
@@ -337,6 +344,11 @@ Body `{ verified_amount, note?, override_mismatch? }`.
 3. Satu `DB.batch()` dengan urutan yang menjadi kontrak: insert `payment_reviews` (dijaga `EXISTS orders.status='MENUNGGU_VERIFIKASI'`), CAS update order (`DIBAYAR`, `paid_at`, `reviewed_by`, `reviewed_at`, `verified_amount`), potong `products.stock`, ubah reservasi → `CONSUMED`. `results[0].meta.changes === 0` (insert review gagal) → `409 CONFLICT`; aksi ganda tidak berefek.
 4. Notifikasi Telegram topic `Order`.
 
+Catatan kegagalan langka: bila batch sudah commit tetapi potong stok melaporkan `changes !== 1`
+(mis. reservasi dilepas cron tepat sebelum approve), pesanan tetap `DIBAYAR` dan sistem menulis
+audit `ORDER_APPROVE_STOCK_MISMATCH` + alert Telegram topic `Security` agar admin mengoreksi stok
+fisik secara manual. Respons tetap sukses karena transaksi sudah tersimpan.
+
 Response `{ success: true, data: { ...AdminOrderDetailDto } }`.
 
 ### `POST /api/admin/orders/:id/reject`
@@ -353,6 +365,10 @@ CSV (`text/csv`, `Content-Disposition: attachment`) berisi pesanan `DIBAYAR` saj
 `order_id,created_at,paid_at,customer_name,customer_class,wa_number,pickup_date,pickup_slot,items,subtotal,unique_code,total_amount,pickup_status`.
 
 Item pesanan diambil per potongan 90 id (batas parameter D1), jadi ekspor tetap utuh untuk ratusan pesanan lunas.
+
+Pengamanan CSV: nilai sel yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi awalan apostrof
+(anti formula injection saat dibuka di Excel/Sheets), dan nomor WA ditulis sebagai formula teks
+`="62..."` agar tidak berubah menjadi notasi ilmiah.
 
 ### `GET /api/admin/products` — semua produk (termasuk stok fisik & reservasi)
 

@@ -136,7 +136,7 @@ export type CreateOrderResultDto = {
 };
 
 export type UploadProofResultDto = {
-	order_id: number | string;
+	order_id: string;
 	status: OrderStatus;
 	proof_uploaded_at: string;
 };

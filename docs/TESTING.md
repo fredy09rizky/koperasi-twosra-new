@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 - Owner: Tim Koperasi TWOSRA
 - Scope: perintah uji otomatis, cakupan test, dan checklist manual
 
@@ -56,7 +56,7 @@ tidak tersimpan di shell history.
 
 ## 2. Cakupan Test Otomatis
 
-Saat ini ada **104 test**: 88 di `apps/api` dan 16 di `packages/qris`. `apps/web` belum punya unit
+Saat ini ada **125 test**: 109 di `apps/api` dan 16 di `packages/qris`. `apps/web` belum punya unit
 test (skrip `test`-nya memakai `--passWithNoTests`). Test berjalan sebagai Vitest murni
 (`vitest run`) tanpa miniflare/workerd; beberapa route diuji lewat `app.fetch` dengan D1 palsu.
 
@@ -68,30 +68,32 @@ test (skrip `test`-nya memakai `--passWithNoTests`). Test berjalan sebagai Vites
 
 ### `apps/api`
 
-| File                           | Yang diuji                                                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `crypto.test.ts`               | hash & verifikasi PBKDF2, SHA-256, token acak, `randomInt`, masking rahasia                              |
-| `format.test.ts`               | Rupiah, tanggal WIB, aritmetika tanggal, normalisasi/validasi/masking nomor WA dan nama                  |
-| `unique-amount.test.ts`        | alokasi kode unik (anti-tabrakan), deteksi bentrok index `total_amount`                                  |
-| `pricing.test.ts`              | subtotal dari harga DB dan total minimum                                                                 |
-| `magic-bytes.test.ts`          | deteksi JPG/PNG/WebP dan kecocokan MIME yang diklaim                                                     |
-| `csv.test.ts`                  | BOM, delimiter `;`, escaping RFC-4180, nomor WA sebagai formula teks, nama file                          |
-| `time.test.ts` / `ids.test.ts` | timestamp SQLite→ISO, batas hari WIB, pola ID pesanan, token acak                                        |
-| `stats.test.ts`                | rentang statistik WIB dan pelengkapan seri tanggal                                                       |
-| `settings-update.test.ts`      | `settingsUpdateSchema` (QRIS opsional) dan patch pengaturan yang hanya menulis kolom terkirim            |
-| `settings-security.test.ts`    | validasi env, sanitasi token di path log, validasi QRIS statis/dinamis                                   |
-| `security.test.ts`             | kebijakan image-optimizer (SSRF/allowlist) dan sanitasi kunci file                                       |
-| `maintenance.test.ts`          | rate limit D1 (keputusan) dan laporan cron cleanup                                                       |
-| `order-dto.test.ts`            | `can_upload_proof`/`can_cancel`, riwayat status, `proof_url` admin                                       |
-| `order-payment.test.ts`        | route `GET /api/orders/:token` + instruksi QRIS (dengan D1 palsu)                                        |
-| `http.test.ts`                 | wiring Hono: health, CSRF 403, 401 admin, 404, env invalid + header keamanan                             |
-| `app-routes.test.ts`           | peta 35 rute kontrak terdaftar                                                                           |
-| `orders-query.test.ts`         | pemecahan query `IN` per 90 id (ekspor CSV > 100 pesanan) dan `getUsedActiveTotals` memasukkan `DITOLAK` |
+| File                           | Yang diuji                                                                                                                                                                                      |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crypto.test.ts`               | hash & verifikasi PBKDF2, SHA-256, token acak, `randomInt`, masking rahasia                                                                                                                     |
+| `format.test.ts`               | Rupiah, tanggal WIB, aritmetika tanggal, normalisasi/validasi/masking nomor WA dan nama                                                                                                         |
+| `unique-amount.test.ts`        | alokasi kode unik (anti-tabrakan), deteksi bentrok index `total_amount`                                                                                                                         |
+| `pricing.test.ts`              | subtotal dari harga DB dan total minimum                                                                                                                                                        |
+| `magic-bytes.test.ts`          | deteksi JPG/PNG/WebP dan kecocokan MIME yang diklaim                                                                                                                                            |
+| `csv.test.ts`                  | BOM, delimiter `;`, escaping RFC-4180, nomor WA sebagai formula teks, nama file                                                                                                                 |
+| `time.test.ts` / `ids.test.ts` | timestamp SQLite→ISO, batas hari WIB, pola ID pesanan, token acak                                                                                                                               |
+| `stats.test.ts`                | rentang statistik WIB dan pelengkapan seri tanggal                                                                                                                                              |
+| `settings-update.test.ts`      | `settingsUpdateSchema` (QRIS opsional) dan patch pengaturan yang hanya menulis kolom terkirim                                                                                                   |
+| `settings-security.test.ts`    | validasi env, sanitasi token di path log, validasi QRIS statis/dinamis                                                                                                                          |
+| `security.test.ts`             | kebijakan image-optimizer (SSRF/allowlist), sanitasi kunci file, validasi tanggal kalender, placeholder `JWT_SECRET` di production, bentuk token pesanan                                        |
+| `maintenance.test.ts`          | rate limit D1 (keputusan) dan laporan cron cleanup                                                                                                                                              |
+| `order-dto.test.ts`            | `can_upload_proof`/`can_cancel`, riwayat status, `proof_url` admin                                                                                                                              |
+| `order-payment.test.ts`        | route `GET /api/orders/:token` + instruksi QRIS (dengan D1 palsu)                                                                                                                               |
+| `http.test.ts`                 | wiring Hono: health, CSRF 403, 401 admin, 404, env invalid + header keamanan                                                                                                                    |
+| `app-routes.test.ts`           | peta 35 rute kontrak terdaftar                                                                                                                                                                  |
+| `orders-query.test.ts`         | pemecahan query `IN` per 90 id (ekspor CSV > 100 pesanan), `getUsedActiveTotals` memasukkan `DITOLAK`, dan escape wildcard `LIKE` pada pencarian admin                                          |
+| `admin-orders.test.ts`         | kontrak urutan batch approve (review → CAS → potong stok → konsumsi reservasi), aksi ganda `409`, alert saat potong stok gagal, reject tanpa melepas reservasi, pickup CAS, guard SQL reservasi |
+| `image-optimizer.test.ts`      | `/api/image-optimize`: magic bytes isi gambar, penolakan SVG, redirect manual, allowlist domain                                                                                                 |
 
-Jadi **route HTTP sekarang tercakup** lewat `app.fetch` dengan D1 palsu (`test-fixtures.ts`).
-Yang **belum** tercakup otomatis: D1 nyata, R2, alur admin penuh (approve/reject/pickup),
-pembuatan pesanan + reservasi stok, unggah bukti end-to-end, dan browser. Itu diverifikasi lewat
-checklist manual §4–§6 dan `scripts/e2e-smoke.mjs`.
+Jadi **route HTTP sekarang tercakup** lewat `app.fetch` dengan D1 palsu (`test-fixtures.ts`), dan
+kontrak batch approve/reject/pickup sudah dikunci test. Yang **belum** tercakup otomatis: D1 nyata,
+R2, pembuatan pesanan + reservasi stok end-to-end, unggah bukti end-to-end, dan browser. Itu
+diverifikasi lewat checklist manual §4–§6 dan `scripts/e2e-smoke.mjs`.
 
 ## 3. Mengapa Tanpa `@cloudflare/vitest-pool-workers`
 
@@ -120,7 +122,8 @@ Persiapan: `pnpm dev`, database lokal sudah di-migrate & di-seed, QRIS sudah dii
 - [ ] unggah tanpa content-type `multipart/form-data` → `422 PROOF_REQUIRED`
 - [ ] unggah file `.txt` yang di-rename jadi `.jpg` ditolak (magic bytes)
 - [ ] unggah bukti valid → status `MENUNGGU_VERIFIKASI`, hitung mundur berubah ke 24 jam
-- [ ] unggah ulang bukti saat `MENUNGGU_VERIFIKASI` mengikuti aturan
+- [ ] bukti **tidak** bisa diganti saat `MENUNGGU_VERIFIKASI` (server menolak `409 INVALID_ORDER_STATUS`);
+      tombol unggah ulang hanya muncul pada `DITOLAK`/sebelum bukti ada
 - [ ] batal pesanan sebelum bukti → `DIBATALKAN`, stok kembali
 - [ ] tombol batal hanya muncul saat `can_cancel` (status `MENUNGGU_PEMBAYARAN` dan belum ada bukti)
 - [ ] biarkan pesanan lewat `expires_at` (ubah manual di DB) → cron/lazy sweep → `KEDALUWARSA`, stok kembali

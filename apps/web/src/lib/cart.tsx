@@ -85,16 +85,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
 				toast.warning('Stok produk habis');
 				return;
 			}
-			setLines((prev) => {
-				const existing = prev.find((line) => line.code === product.code);
-				if (existing) {
-					const maxStock = Math.min(product.available_stock, MAX_QUANTITY);
-					const nextQuantity = Math.min(existing.quantity + quantity, maxStock);
-					if (nextQuantity === existing.quantity) {
-						toast.warning(`Maksimal ${maxStock} unit`);
-						return prev;
-					}
-					return prev.map((line) =>
+			// Keputusan + toast dihitung di luar updater state: updater harus murni
+			// (StrictMode memanggilnya dua kali dan setState provider lain di dalamnya
+			// bisa memicu peringatan React / toast ganda).
+			const existing = lines.find((line) => line.code === product.code);
+			if (existing) {
+				const maxStock = Math.min(product.available_stock, MAX_QUANTITY);
+				const nextQuantity = Math.min(existing.quantity + quantity, maxStock);
+				if (nextQuantity === existing.quantity) {
+					toast.warning(`Maksimal ${maxStock} unit`);
+					return;
+				}
+				setLines((prev) =>
+					prev.map((line) =>
 						line.code === product.code
 							? {
 									...line,
@@ -103,45 +106,45 @@ export function CartProvider({ children }: { children: ReactNode }) {
 									price: product.price
 								}
 							: line
-					);
+					)
+				);
+				return;
+			}
+			if (lines.length >= MAX_DISTINCT) {
+				toast.warning(`Maksimal ${MAX_DISTINCT} jenis barang`);
+				return;
+			}
+			setLines((prev) => [
+				...prev,
+				{
+					code: product.code,
+					name: product.name,
+					price: product.price,
+					category: product.category,
+					image_url: product.image_url,
+					quantity: clampQuantity(quantity, product.available_stock),
+					stock: product.available_stock
 				}
-				if (prev.length >= MAX_DISTINCT) {
-					toast.warning(`Maksimal ${MAX_DISTINCT} jenis barang`);
-					return prev;
-				}
-				toast.success(`${product.name} masuk keranjang`);
-				return [
-					...prev,
-					{
-						code: product.code,
-						name: product.name,
-						price: product.price,
-						category: product.category,
-						image_url: product.image_url,
-						quantity: clampQuantity(quantity, product.available_stock),
-						stock: product.available_stock
-					}
-				];
-			});
+			]);
+			toast.success(`${product.name} masuk keranjang`);
 		},
-		[toast]
+		[toast, lines]
 	);
 
 	const increment = useCallback(
 		(code: string) => {
+			const current = lines.find((line) => line.code === code);
+			if (!current) return;
+			const maxStock = Math.min(current.stock, MAX_QUANTITY);
+			if (current.quantity >= maxStock) {
+				toast.warning('Batas jumlah tercapai');
+				return;
+			}
 			setLines((prev) =>
-				prev.map((line) => {
-					if (line.code !== code) return line;
-					const maxStock = Math.min(line.stock, MAX_QUANTITY);
-					if (line.quantity >= maxStock) {
-						toast.warning('Batas jumlah tercapai');
-						return line;
-					}
-					return { ...line, quantity: line.quantity + 1 };
-				})
+				prev.map((line) => (line.code === code ? { ...line, quantity: line.quantity + 1 } : line))
 			);
 		},
-		[toast]
+		[toast, lines]
 	);
 
 	const decrement = useCallback((code: string) => {
@@ -178,33 +181,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
 	const revalidate = useCallback(
 		(products: ProductDto[]) => {
-			setLines((prev) => {
-				const byCode = new Map(products.map((product) => [product.code, product]));
-				let changed = false;
-				const next: CartLine[] = [];
-				for (const line of prev) {
-					const product = byCode.get(line.code);
-					if (!product || product.available_stock <= 0) {
-						changed = true;
-						continue;
-					}
-					const nextQuantity = clampQuantity(line.quantity, product.available_stock);
-					if (nextQuantity !== line.quantity || product.price !== line.price) changed = true;
-					next.push({
-						...line,
-						name: product.name,
-						price: product.price,
-						category: product.category,
-						image_url: product.image_url,
-						quantity: nextQuantity,
-						stock: product.available_stock
-					});
+			const byCode = new Map(products.map((product) => [product.code, product]));
+			let changed = false;
+			const next: CartLine[] = [];
+			for (const line of lines) {
+				const product = byCode.get(line.code);
+				if (!product || product.available_stock <= 0) {
+					changed = true;
+					continue;
 				}
-				if (changed) toast.info('Keranjang disesuaikan dengan stok terbaru');
-				return changed ? next : prev;
-			});
+				const nextQuantity = clampQuantity(line.quantity, product.available_stock);
+				if (nextQuantity !== line.quantity || product.price !== line.price) changed = true;
+				next.push({
+					...line,
+					name: product.name,
+					price: product.price,
+					category: product.category,
+					image_url: product.image_url,
+					quantity: nextQuantity,
+					stock: product.available_stock
+				});
+			}
+			if (!changed) return;
+			setLines(next);
+			toast.info('Keranjang disesuaikan dengan stok terbaru');
 		},
-		[toast]
+		[toast, lines]
 	);
 
 	const value = useMemo<CartContextValue>(() => {

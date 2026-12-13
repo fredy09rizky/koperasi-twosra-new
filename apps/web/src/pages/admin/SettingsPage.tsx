@@ -171,18 +171,29 @@ function SettingsForm({ settings }: { settings: AdminSettingsDto }) {
 		}
 	});
 
-	const handleSave = () => {
+	/**
+	 * Simpan per kartu. Menutup toko darurat tidak boleh ikut gagal hanya karena string
+	 * QRIS yang sedang diketik belum valid, jadi setiap tombol mengirim bagiannya sendiri.
+	 * `store_open` selalu disertakan karena skema server mewajibkannya.
+	 */
+	const handleSave = (scope: 'store' | 'qris') => {
 		setServerError(null);
 		const trimmedQris = qrisPayload.trim();
-		const result = settingsUpdateSchema.safeParse({
-			store_open: storeOpen,
-			store_note: storeNote.trim() || null,
-			qris_merchant_name: merchantName.trim() || null,
-			admin_wa_number: adminWa.trim() || null,
-			// `qris_payload` opsional: jangan kirim string kosong agar status toko tetap
-			// bisa disimpan saat QRIS belum diatur. Bila sudah terisi, tetap dikirim utuh.
-			...(trimmedQris ? { qris_payload: trimmedQris } : {})
-		});
+		const payload =
+			scope === 'qris'
+				? {
+						store_open: storeOpen,
+						qris_merchant_name: merchantName.trim() || null,
+						// `qris_payload` opsional: string kosong tidak dikirim agar QRIS lama
+						// tidak terhapus saat admin hanya mengubah nama merchant.
+						...(trimmedQris ? { qris_payload: trimmedQris } : {})
+					}
+				: {
+						store_open: storeOpen,
+						store_note: storeNote.trim() || null,
+						admin_wa_number: adminWa.trim() || null
+					};
+		const result = settingsUpdateSchema.safeParse(payload);
 		if (!result.success) {
 			const fieldErrors = toFieldErrors(result.error);
 			setErrors(fieldErrors);
@@ -200,7 +211,7 @@ function SettingsForm({ settings }: { settings: AdminSettingsDto }) {
 	return (
 		<div className="space-y-4">
 			<Alert tone="info" title="Simpan per bagian">
-				Setiap kartu punya tombol simpannya sendiri; keduanya menyimpan seluruh isi form pengaturan.
+				Setiap kartu punya tombol simpannya sendiri dan hanya menyimpan isian kartu itu.
 			</Alert>
 
 			{Object.keys(errors).length > 0 ? (
@@ -263,7 +274,7 @@ function SettingsForm({ settings }: { settings: AdminSettingsDto }) {
 				</div>
 				<div className="mt-4 flex justify-end border-t border-border pt-3">
 					<Button
-						onClick={handleSave}
+						onClick={() => handleSave('store')}
 						loading={saveMutation.isPending}
 						loadingLabel="Menyimpan"
 						disabled={busy && !saveMutation.isPending}
@@ -425,7 +436,7 @@ function SettingsForm({ settings }: { settings: AdminSettingsDto }) {
 				</div>
 				<div className="mt-4 flex justify-end border-t border-border pt-3">
 					<Button
-						onClick={handleSave}
+						onClick={() => handleSave('qris')}
 						loading={saveMutation.isPending}
 						loadingLabel="Menyimpan"
 						disabled={busy && !saveMutation.isPending}

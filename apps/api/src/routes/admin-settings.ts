@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { qrisValidateSchema, settingsUpdateSchema, toFieldErrors } from '@koperasi/shared';
+import { LIMITS, qrisValidateSchema, settingsUpdateSchema, toFieldErrors } from '@koperasi/shared';
 import type { AppEnv } from '../types';
 import { fail, getClientIp, ok, readJson } from '../lib/http';
 import { createTelegramNotifier } from '../lib/telegram';
@@ -10,7 +10,7 @@ import {
 	uploadQrisImage,
 	validateQrisPayload
 } from '../services/settings';
-import { formValue, readFormData, respondFailure } from './helpers';
+import { formValue, readFormData, rejectOversizedUpload, respondFailure } from './helpers';
 
 const adminSettingsRoutes = new Hono<AppEnv>();
 
@@ -37,6 +37,8 @@ adminSettingsRoutes.put('/', async (c) => {
 });
 
 adminSettingsRoutes.post('/qris-image', async (c) => {
+	const tooLarge = rejectOversizedUpload(c, LIMITS.QRIS_IMAGE_MAX_BYTES);
+	if (tooLarge) return tooLarge;
 	const form = await readFormData(c);
 	if (!form) return fail(c, 422, 'VALIDATION_ERROR', 'Unggah gambar dengan field "image".');
 	const result = await uploadQrisImage({

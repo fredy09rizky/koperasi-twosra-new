@@ -70,8 +70,18 @@ export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: Statu
 	}
 };
 
-/** Status yang masih menahan stok (reservasi masih RESERVED). */
-export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = ['MENUNGGU_PEMBAYARAN', 'MENUNGGU_VERIFIKASI'];
+/**
+ * Status yang masih menahan stok (reservasi `RESERVED` belum dilepas).
+ * `DITOLAK` ikut di sini: reservasinya tetap ditahan sampai `expires_at` agar siswa
+ * bisa mengunggah ulang bukti (lihat D-007). Partial unique index pada
+ * `orders.total_amount` hanya mencakup dua status pertama; alokasi kode unik
+ * memakai query aplikasi yang juga menghitung `DITOLAK`.
+ */
+export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
+	'MENUNGGU_PEMBAYARAN',
+	'MENUNGGU_VERIFIKASI',
+	'DITOLAK'
+];
 
 /** Status yang dihitung sebagai penjualan (masuk statistik pendapatan). */
 export const PAID_ORDER_STATUSES: readonly OrderStatus[] = ['DIBAYAR'];
