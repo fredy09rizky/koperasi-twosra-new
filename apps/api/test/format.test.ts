@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	addDaysIsoDate,
 	diffIsoDays,
+	formatClockTime,
+	formatOperatingHours,
 	formatRupiah,
 	formatWaNumber,
 	formatWibDate,
@@ -66,5 +68,20 @@ describe('format nomor WhatsApp', () => {
 		expect(maskWaNumber('0812')).toBe('0812');
 		expect(maskName('Ahmad Fauzi')).toBe('Ahmad F.');
 		expect(maskName('  ')).toBe('-');
+	});
+});
+
+describe('format jam operasional', () => {
+	it('formatClockTime mengubah HH:MM menjadi gaya Indonesia', () => {
+		expect(formatClockTime('07:00')).toBe('07.00');
+		expect(formatClockTime('15:30')).toBe('15.30');
+		expect(formatClockTime('')).toBeNull();
+		expect(formatClockTime(null)).toBeNull();
+	});
+
+	it('formatOperatingHours menyusun rentang atau null bila belum lengkap', () => {
+		expect(formatOperatingHours('07:00', '15:30')).toBe('07.00–15.30 WIB');
+		expect(formatOperatingHours('07:00', null)).toBeNull();
+		expect(formatOperatingHours(null, '15:30')).toBeNull();
 	});
 });

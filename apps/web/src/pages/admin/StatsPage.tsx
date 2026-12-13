@@ -203,12 +203,12 @@ export function StatsPage() {
 						<Stat
 							label="Perlu verifikasi"
 							value={data.kpi.pending_verification}
-							hint="Bukti menunggu dicek"
+							hint="Antrean saat ini, semua tanggal"
 						/>
 						<Stat
 							label="Menunggu pembayaran"
 							value={data.kpi.waiting_payment}
-							hint="Belum unggah bukti"
+							hint="Antrean saat ini, semua tanggal"
 						/>
 					</div>
 

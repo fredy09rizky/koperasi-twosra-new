@@ -1,4 +1,5 @@
 import {
+	APP_NAME,
 	LIMITS,
 	type AdminSettingsDto,
 	type QrisValidationDto,
@@ -6,8 +7,6 @@ import {
 	type StorePublicDto
 } from '@koperasi/shared';
 import { convertToDynamic, parseQris, renderQrSvg, validateQris } from '@koperasi/qris';
-import type { Bindings } from '../types';
-import { appNameOf } from '../lib/env';
 import { nowSql } from '../lib/time';
 import { insertAuditLogSafe } from '../db/audit';
 import {
@@ -33,6 +32,8 @@ function toAdminSettings(row: SettingsRow | null): AdminSettingsDto {
 		qris_merchant_name: row?.qris_merchant_name ?? null,
 		qris_image_url: publicUrlForKey(row?.qris_image_key ?? null),
 		admin_wa_number: row?.admin_wa_number ?? null,
+		open_time: row?.open_time ?? null,
+		close_time: row?.close_time ?? null,
 		updated_at: row?.updated_at ?? null,
 		updated_by: row?.updated_by ?? null
 	};
@@ -45,15 +46,17 @@ export async function getAdminSettings(db: D1Database): Promise<ServiceResult<Ad
 }
 
 /** Info toko publik: tanpa membocorkan string QRIS merchant. */
-export async function getStorePublic(db: D1Database, env: Bindings): Promise<StorePublicDto> {
+export async function getStorePublic(db: D1Database): Promise<StorePublicDto> {
 	const row = await getSettings(db);
 	return {
-		app_name: appNameOf(env),
+		app_name: APP_NAME,
 		open: Number(row?.store_open ?? 0) === 1,
 		note: row?.store_note ?? null,
 		qris_merchant_name: row?.qris_merchant_name ?? null,
 		qris_image_url: publicUrlForKey(row?.qris_image_key ?? null),
-		admin_wa_number: row?.admin_wa_number ?? null
+		admin_wa_number: row?.admin_wa_number ?? null,
+		open_time: row?.open_time ?? null,
+		close_time: row?.close_time ?? null
 	};
 }
 
@@ -130,6 +133,8 @@ export async function saveSettings(params: SaveSettingsParams): Promise<ServiceR
 	if (input.store_note !== undefined) patch.store_note = input.store_note;
 	if (qrisPayload !== undefined) patch.qris_payload = qrisPayload;
 	if (input.admin_wa_number !== undefined) patch.admin_wa_number = input.admin_wa_number;
+	if (input.open_time !== undefined) patch.open_time = input.open_time;
+	if (input.close_time !== undefined) patch.close_time = input.close_time;
 
 	const merchantName =
 		input.qris_merchant_name !== undefined

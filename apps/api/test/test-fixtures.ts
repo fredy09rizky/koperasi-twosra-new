@@ -81,6 +81,8 @@ export function makeSettingsRow(overrides: Partial<SettingsRow> = {}): SettingsR
 		qris_merchant_name: 'KOPERASI TWOSRA',
 		qris_image_key: null,
 		admin_wa_number: null,
+		open_time: '07:00',
+		close_time: '15:30',
 		updated_at: null,
 		updated_by: null,
 		...overrides

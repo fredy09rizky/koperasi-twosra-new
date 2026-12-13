@@ -5,6 +5,8 @@ export type SettingsPatch = {
 	qris_payload?: string;
 	qris_merchant_name?: string | null;
 	admin_wa_number?: string | null;
+	open_time?: string | null;
+	close_time?: string | null;
 };
 
 export type SettingsRow = {
@@ -14,12 +16,14 @@ export type SettingsRow = {
 	qris_merchant_name: string | null;
 	qris_image_key: string | null;
 	admin_wa_number: string | null;
+	open_time: string | null;
+	close_time: string | null;
 	updated_at: string | null;
 	updated_by: string | null;
 };
 
 const SETTINGS_COLUMNS = `store_open, store_note, qris_payload, qris_merchant_name,
-	qris_image_key, admin_wa_number, updated_at, updated_by`;
+	qris_image_key, admin_wa_number, open_time, close_time, updated_at, updated_by`;
 
 export async function getSettings(db: D1Database): Promise<SettingsRow | null> {
 	return db.prepare(`SELECT ${SETTINGS_COLUMNS} FROM app_settings WHERE id = 1`).first<SettingsRow>();
@@ -53,6 +57,14 @@ export async function updateSettings(
 	if (patch.admin_wa_number !== undefined) {
 		assignments.push('admin_wa_number = ?');
 		binds.push(patch.admin_wa_number);
+	}
+	if (patch.open_time !== undefined) {
+		assignments.push('open_time = ?');
+		binds.push(patch.open_time);
+	}
+	if (patch.close_time !== undefined) {
+		assignments.push('close_time = ?');
+		binds.push(patch.close_time);
 	}
 	assignments.push('updated_at = ?', 'updated_by = ?');
 	binds.push(now, actor);

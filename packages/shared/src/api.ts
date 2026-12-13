@@ -66,6 +66,9 @@ export type StorePublicDto = {
 	qris_merchant_name: string | null;
 	qris_image_url: string | null;
 	admin_wa_number: string | null;
+	/** Jam operasional untuk teks tampilan (WIB), bukan pembatas checkout. */
+	open_time: string | null;
+	close_time: string | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -256,6 +259,8 @@ export type AdminSettingsDto = {
 	qris_merchant_name: string | null;
 	qris_image_url: string | null;
 	admin_wa_number: string | null;
+	open_time: string | null;
+	close_time: string | null;
 	updated_at: string | null;
 	updated_by: string | null;
 };

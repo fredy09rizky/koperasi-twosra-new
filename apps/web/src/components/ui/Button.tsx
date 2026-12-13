@@ -18,8 +18,9 @@ const variantClass: Record<ButtonVariant, string> = {
 };
 
 const sizeClass: Record<ButtonSize, string> = {
-	sm: 'h-8 px-3 text-xs',
-	md: 'h-10 px-4 text-sm',
+	// Target sentuh >= 44px di ponsel; desktop boleh lebih rapat (DESIGN.md §6).
+	sm: 'h-10 px-3 text-xs sm:h-8',
+	md: 'h-11 px-4 text-sm sm:h-10',
 	lg: 'h-12 px-6 text-md'
 };
 

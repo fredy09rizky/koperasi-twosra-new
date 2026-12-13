@@ -111,6 +111,8 @@ function SettingsForm({ settings }: { settings: AdminSettingsDto }) {
 	const [qrisPayload, setQrisPayload] = useState(settings.qris_payload ?? '');
 	const [merchantName, setMerchantName] = useState(settings.qris_merchant_name ?? '');
 	const [adminWa, setAdminWa] = useState(settings.admin_wa_number ?? '');
+	const [openTime, setOpenTime] = useState(settings.open_time ?? '');
+	const [closeTime, setCloseTime] = useState(settings.close_time ?? '');
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [qrisResult, setQrisResult] = useState<QrisValidationDto | null>(null);
@@ -191,7 +193,9 @@ function SettingsForm({ settings }: { settings: AdminSettingsDto }) {
 				: {
 						store_open: storeOpen,
 						store_note: storeNote.trim() || null,
-						admin_wa_number: adminWa.trim() || null
+						admin_wa_number: adminWa.trim() || null,
+						open_time: openTime.trim() || null,
+						close_time: closeTime.trim() || null
 					};
 		const result = settingsUpdateSchema.safeParse(payload);
 		if (!result.success) {
@@ -271,6 +275,34 @@ function SettingsForm({ settings }: { settings: AdminSettingsDto }) {
 							placeholder="081234567890"
 						/>
 					</Field>
+					<div className="grid gap-3 sm:grid-cols-2">
+						<Field
+							htmlFor="setting-open_time"
+							label="Jam buka (WIB)"
+							error={errors['open_time']}
+							hint="Hanya untuk teks tampilan di halaman siswa."
+						>
+							<Input
+								id="setting-open_time"
+								type="time"
+								value={openTime}
+								onChange={(event) => setOpenTime(event.target.value)}
+							/>
+						</Field>
+						<Field
+							htmlFor="setting-close_time"
+							label="Jam tutup (WIB)"
+							error={errors['close_time']}
+							hint="Tidak membatasi checkout; tutup pesanan lewat saklar di atas."
+						>
+							<Input
+								id="setting-close_time"
+								type="time"
+								value={closeTime}
+								onChange={(event) => setCloseTime(event.target.value)}
+							/>
+						</Field>
+					</div>
 				</div>
 				<div className="mt-4 flex justify-end border-t border-border pt-3">
 					<Button

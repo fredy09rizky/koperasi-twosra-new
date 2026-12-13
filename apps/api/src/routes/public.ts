@@ -22,11 +22,14 @@ publicRoutes.get('/health', (c) => {
 
 publicRoutes.get('/products', async (c) => {
 	const products = await getPublicProducts(c.env.DB);
+	// Katalog bukan data pesanan: cache publik singkat agar NAT sekolah tidak
+	// menghabiskan kuota D1. Server tetap memvalidasi stok/harga saat checkout.
+	c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
 	return ok(c, { products });
 });
 
 publicRoutes.get('/store', async (c) => {
-	const store = await getStorePublic(c.env.DB, c.env);
+	const store = await getStorePublic(c.env.DB);
 	return ok(c, store);
 });
 

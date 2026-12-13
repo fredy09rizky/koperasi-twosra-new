@@ -55,6 +55,8 @@ Kalimat kuncinya:
 
 - `GET /api/products` mengembalikan **stok tersedia**, bukan stok mentah.
 - Pesanan yang menunggu pembayaran atau verifikasi ikut menahan stok.
+- Respons katalog boleh di-cache publik singkat (`max-age=15`); harga & stok tetap dihitung ulang
+  server saat checkout, jadi cache tidak bisa menyebabkan oversell.
 
 ### 4.2 Keranjang
 
@@ -81,6 +83,8 @@ Aturan jadwal pengambilan:
 
 - tanggal: hari ini (WIB) sampai **7 hari** ke depan;
 - slot: `ISTIRAHAT_1`, `ISTIRAHAT_2`, atau `SEPULANG_SEKOLAH` (lihat `packages/shared/src/domain.ts`).
+- jam operasional yang tampil di UI (`open_time`/`close_time` di `app_settings`, default
+  `07:00`/`15:30`) hanyalah teks informasi; **bukan** pembatas checkout dan tidak membatasi slot.
 
 ### 4.4 Pembayaran
 

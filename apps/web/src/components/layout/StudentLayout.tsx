@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Moon, Search, ShoppingCart, Sun, Volume2, VolumeX } from 'lucide-react';
-import { formatWaNumber, isValidWaNumber, normalizeWaNumber } from '@koperasi/shared';
+import { formatOperatingHours, formatWaNumber, isValidWaNumber, normalizeWaNumber } from '@koperasi/shared';
 import { api } from '../../lib/api';
 import { queryKeys } from '../../lib/query';
 import { useCart } from '../../lib/cart';
@@ -155,6 +155,7 @@ function StudentFooter() {
 		store?.admin_wa_number && isValidWaNumber(store.admin_wa_number)
 			? normalizeWaNumber(store.admin_wa_number)
 			: null;
+	const operatingHours = formatOperatingHours(store?.open_time, store?.close_time);
 	const waDisplay = store?.admin_wa_number ? formatWaNumber(store.admin_wa_number) : null;
 	const waHref = waNumber
 		? `https://wa.me/${waNumber.replace(/^0/, '62')}?text=${encodeURIComponent('Halo admin Koperasi TWOSRA, saya ingin bertanya.')}`
@@ -190,7 +191,9 @@ function StudentFooter() {
 						/>
 						{status}
 					</p>
-					<p className="mt-1 text-sm text-text-muted">Senin–Jumat, 07.00–14.00 WIB</p>
+					{operatingHours ? (
+						<p className="mt-1 text-sm text-text-muted">Senin–Jumat, {operatingHours}</p>
+					) : null}
 					<p className="mt-1 text-sm text-text-muted">SMK TWOSRA · Ruang Koperasi</p>
 				</div>
 				<div>

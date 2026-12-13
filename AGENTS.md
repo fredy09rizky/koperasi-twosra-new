@@ -63,6 +63,10 @@ Jika dokumen saling bertentangan:
 - antrean `MENUNGGU_VERIFIKASI` diurutkan tertua dulu (`ORDER BY created_at ASC`).
 - semua status, batas nilai, skema zod, dan format Rupiah/WIB berasal dari `packages/shared`.
   Jangan mendefinisikan ulang.
+- nama merek (`APP_NAME`) adalah konstanta di `packages/shared/src/domain.ts`, bukan env var.
+- `migrations/0003_audit_hardening.sql` berisi index statistik + kolom jam operasional; jalankan
+  bersama `0001` (`pnpm db:migrate:local` sudah mengurutkannya). `ALTER TABLE ADD COLUMN` tidak
+  idempoten — jangan mengulang file itu di database yang sudah dimigrasi.
 
 ## 4. Routing Berdasarkan Domain
 

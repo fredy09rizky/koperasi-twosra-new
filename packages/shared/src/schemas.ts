@@ -5,9 +5,10 @@ import {
 	LIMITS,
 	PICKUP_SLOT_IDS,
 	PROOF_MIME_TYPES,
-	QRIS_LIMITS
+	QRIS_LIMITS,
+	TIME_OF_DAY_PATTERN
 } from './domain';
-import { isValidIsoDate, isValidWaNumber, normalizeWaNumber } from './format';
+import { diffIsoDays, isValidIsoDate, isValidWaNumber, normalizeWaNumber } from './format';
 
 // ---------------------------------------------------------------------------
 // Primitive
@@ -44,6 +45,12 @@ export const isoDateSchema = z
 	.trim()
 	.regex(ISO_DATE_REGEX, 'Format tanggal harus YYYY-MM-DD')
 	.refine(isValidIsoDate, 'Tanggal tidak valid di kalender');
+
+/** Jam 24 jam `HH:MM` (zona WIB) untuk jam operasional toko. */
+export const timeOfDaySchema = z
+	.string()
+	.trim()
+	.regex(TIME_OF_DAY_PATTERN, 'Format jam harus HH:MM (contoh: 07:00)');
 
 export const productCodeSchema = z
 	.string()
@@ -85,13 +92,17 @@ export const orderItemInputSchema = z.object({
 		.max(LIMITS.MAX_QUANTITY_PER_ITEM, `Jumlah maksimal ${LIMITS.MAX_QUANTITY_PER_ITEM} per produk`)
 });
 
-export const customerInputSchema = z.object({
-	name: customerNameSchema,
-	class: z.enum(CUSTOMER_CLASSES, { message: 'Kelas tidak valid' }),
-	wa_number: waNumberSchema,
-	pickup_date: isoDateSchema,
-	pickup_slot: z.enum(PICKUP_SLOT_IDS, { message: 'Slot pengambilan tidak valid' })
-});
+export const customerInputSchema = z
+	.object({
+		name: customerNameSchema,
+		class: z.enum(CUSTOMER_CLASSES, { message: 'Kelas tidak valid' }),
+		wa_number: waNumberSchema,
+		pickup_date: isoDateSchema,
+		pickup_slot: z.enum(PICKUP_SLOT_IDS, { message: 'Slot pengambilan tidak valid' })
+	})
+	// Konsisten dengan root `createOrderSchema` yang strict: field asing di dalam
+	// `customer` juga ditolak, bukan diabaikan diam-diam.
+	.strict();
 
 export const createOrderSchema = z
 	.object({
@@ -185,20 +196,23 @@ export const productQuerySchema = z.object({
 // Admin: verifikasi pembayaran
 // ---------------------------------------------------------------------------
 
-export const approvePaymentSchema = z.object({
-	/** Nominal yang benar-benar diterima di rekening/QRIS koperasi. */
-	verified_amount: z.coerce
-		.number()
-		.int('Nominal harus bilangan bulat rupiah')
-		.min(0, 'Nominal tidak boleh negatif'),
-	note: z.string().trim().max(LIMITS.MAX_REVIEW_NOTE, 'Catatan terlalu panjang').optional(),
-	/**
-	 * Admin boleh tetap menyetujui walau nominal yang diterima berbeda dari tagihan
-	 * (mis. siswa kurang transfer sedikit). Tanpa flag ini, backend menolak dengan
-	 * AMOUNT_MISMATCH agar admin sadar ada selisih.
-	 */
-	override_mismatch: z.boolean().optional()
-});
+export const approvePaymentSchema = z
+	.object({
+		/** Nominal yang benar-benar diterima di rekening/QRIS koperasi. */
+		verified_amount: z.coerce
+			.number()
+			.int('Nominal harus bilangan bulat rupiah')
+			.min(0, 'Nominal tidak boleh negatif'),
+		note: z.string().trim().max(LIMITS.MAX_REVIEW_NOTE, 'Catatan terlalu panjang').optional(),
+		/**
+		 * Admin boleh tetap menyetujui walau nominal yang diterima berbeda dari tagihan
+		 * (mis. siswa kurang transfer sedikit). Tanpa flag ini, backend menolak dengan
+		 * AMOUNT_MISMATCH agar admin sadar ada selisih.
+		 */
+		override_mismatch: z.boolean().optional()
+	})
+	// Field asing dari browser ditolak (kontrak sama dengan createOrderSchema).
+	.strict();
 
 export const rejectPaymentSchema = z.object({
 	reason: z
@@ -254,7 +268,13 @@ export const settingsUpdateSchema = z.object({
 		.refine(
 			(value) => value === undefined || value === null || isValidWaNumber(value),
 			'Nomor WhatsApp admin tidak valid'
-		)
+		),
+	/**
+	 * Jam operasional koperasi untuk teks tampilan (WIB). Bukan pembatas checkout:
+	 * menutup pesanan tetap lewat `store_open`, slot pengambilan tetap dari `PICKUP_SLOTS`.
+	 */
+	open_time: timeOfDaySchema.nullable().optional(),
+	close_time: timeOfDaySchema.nullable().optional()
 });
 
 export type SettingsUpdateInput = z.infer<typeof settingsUpdateSchema>;
@@ -283,6 +303,22 @@ export const orderListQuerySchema = z.object({
 });
 
 export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
+
+/**
+ * Filter opsional untuk ekspor CSV pesanan lunas.
+ * Bila tidak diisi, ekspor memuat seluruh pesanan `DIBAYAR` (perilaku lama).
+ */
+export const exportOrdersQuerySchema = z
+	.object({
+		from: isoDateSchema.optional(),
+		to: isoDateSchema.optional()
+	})
+	.refine((value) => !value.from || !value.to || diffIsoDays(value.from, value.to) >= 0, {
+		path: ['from'],
+		message: 'Tanggal awal harus sebelum atau sama dengan tanggal akhir'
+	});
+
+export type ExportOrdersQuery = z.infer<typeof exportOrdersQuerySchema>;
 
 // ---------------------------------------------------------------------------
 // Util

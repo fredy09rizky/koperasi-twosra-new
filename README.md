@@ -60,8 +60,9 @@ Status pesanan: `MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, `DIBAYAR`, `DITOLA
 - CRUD produk + unggah gambar ke R2
 - gambar produk eksternal (allowlist domain) dioptimasi server lewat `/api/image-optimize`
 - statistik dari pesanan **DIBAYAR saja**: pendapatan, jumlah pesanan, produk terlaris, tren harian
-- ekspor CSV (ramah Excel) dan laporan PDF
-- pengaturan toko buka/tutup, string QRIS + validasi & pratinjau QR, foto QRIS, nomor WA admin
+- ekspor CSV (ramah Excel, dengan filter tanggal opsional) dan laporan PDF
+- pengaturan toko buka/tutup, jam operasional, string QRIS + validasi & pratinjau QR, foto QRIS,
+  nomor WA admin
 
 ### Backend
 
@@ -70,6 +71,7 @@ Status pesanan: `MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, `DIBAYAR`, `DITOLA
 - rate limit lintas isolate berbasis D1 (tulis per IP, baca per IP+token), CSRF Origin check,
   PBKDF2 + JWT HttpOnly cookie
 - validasi unggahan memakai MIME **dan** magic bytes; bukti bayar tidak pernah disajikan publik
+- katalog boleh di-cache publik singkat (15 detik); semua respons berisi data pesanan `no-store`
 - notifikasi Telegram opsional (Order / Security / Admin), tidak pernah menggagalkan transaksi
 - structured logging, validasi environment di setiap request `/api/*`
 - header keamanan berlapis: `/api/*` dari Worker; dokumen HTML & aset statis dari
@@ -114,7 +116,7 @@ terbaru) belum mendukung TypeScript 7. Detail di [`docs/TESTING.md`](docs/TESTIN
 ├─ packages/
 │  ├─ qris/                   parser, validator, konverter static→dynamic QRIS + render SVG
 │  └─ shared/                 status, batas nilai, skema zod, tipe DTO, format Rupiah/WIB
-├─ migrations/                SQL D1: 0001_init.sql, 0002_seed_dev.sql
+├─ migrations/                0001_init.sql, 0002_seed_dev.sql, 0003_audit_hardening.sql
 ├─ scripts/                   create-admin.mjs, e2e-smoke.mjs
 ├─ docs/                      API.md, TESTING.md, ai/*
 ├─ wrangler.jsonc             binding D1/R2 + assets + cron + compatibility_date
@@ -138,7 +140,7 @@ pnpm install
 cp .dev.vars.example .dev.vars
 #    isi JWT_SECRET (minimal 32 karakter) dengan nilai acak
 
-# 3. Siapkan database lokal
+# 3. Siapkan database lokal (menjalankan 0001 lalu 0003)
 pnpm db:migrate:local
 pnpm db:seed:local
 
@@ -177,7 +179,6 @@ ditolak dengan `PAYMENT_NOT_CONFIGURED` (disengaja agar tidak ada pembayaran tan
 | ------------------------- | ----- | ---------------------------------------------------------------------------------------------- |
 | `JWT_SECRET`              | ya    | secret JWT sesi admin, minimal 32 karakter; nilai contoh ditolak saat `ENVIRONMENT=production` |
 | `ENVIRONMENT`             | ya    | `development` atau `production` (`test` untuk unit test)                                       |
-| `APP_NAME`                | tidak | nama toko dari `GET /api/store` (`app_name`); merek di UI masih hardcoded                      |
 | `TELEGRAM_BOT_TOKEN`      | tidak | token bot notifikasi                                                                           |
 | `TELEGRAM_CHAT_ID`        | tidak | chat/group tujuan notifikasi                                                                   |
 | `TELEGRAM_TOPIC_ORDER`    | tidak | thread topic pesanan                                                                           |
@@ -187,10 +188,6 @@ ditolak dengan `PAYMENT_NOT_CONFIGURED` (disengaja agar tidak ada pembayaran tan
 
 Salin `.dev.vars.example` → `.dev.vars` untuk lokal. Untuk production, gunakan
 `wrangler secret put` — lihat [`DEPLOY.md`](DEPLOY.md).
-
-Catatan `APP_NAME`: server mengirim `app_name` pada `GET /api/store`, tetapi komponen UI saat ini
-memakai merek tetap "Koperasi TWOSRA". Mengubah nama tampilan berarti menyentuh copy UI (dijadwalkan
-sebagai keputusan produk, bukan sekadar env var).
 
 ## API
 
@@ -227,6 +224,7 @@ pnpm exec wrangler login
 pnpm exec wrangler d1 create koperasi_db          # salin database_id ke wrangler.jsonc
 pnpm exec wrangler r2 bucket create koperasi-media
 pnpm exec wrangler d1 execute koperasi_db --remote --file=migrations/0001_init.sql
+pnpm exec wrangler d1 execute koperasi_db --remote --file=migrations/0003_audit_hardening.sql
 pnpm exec wrangler secret put JWT_SECRET
 # set secret Telegram bila dipakai
 pnpm deploy                             # build frontend + wrangler deploy

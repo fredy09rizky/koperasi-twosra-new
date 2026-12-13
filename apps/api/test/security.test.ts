@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { collectEnvProblems } from '../src/lib/env';
-import { isPlausibleOrderToken, isoDateSchema } from '@koperasi/shared';
+import {
+	approvePaymentSchema,
+	createOrderSchema,
+	isPlausibleOrderToken,
+	isoDateSchema
+} from '@koperasi/shared';
 import type { Bindings } from '../src/types';
 import {
 	isBlockedHostname,
@@ -107,5 +112,34 @@ describe('bentuk token pesanan', () => {
 		expect(isPlausibleOrderToken('pendek')).toBe(false);
 		expect(isPlausibleOrderToken('<script>alert(1)</script>')).toBe(false);
 		expect(isPlausibleOrderToken('a'.repeat(80))).toBe(false);
+	});
+});
+
+describe('skema bersarang strict', () => {
+	const orderBody = {
+		customer: {
+			name: 'Ahmad Fauzi',
+			class: 'XI TKJ',
+			wa_number: '081234567890',
+			pickup_date: '2026-12-13',
+			pickup_slot: 'ISTIRAHAT_1'
+		},
+		items: [{ code: 'P001', quantity: 1 }]
+	};
+
+	it('createOrderSchema menerima bentuk normal tetapi menolak field asing di dalam customer', () => {
+		expect(createOrderSchema.safeParse(orderBody).success).toBe(true);
+		const withExtra = {
+			...orderBody,
+			customer: { ...orderBody.customer, total: 1000 }
+		};
+		expect(createOrderSchema.safeParse(withExtra).success).toBe(false);
+	});
+
+	it('approvePaymentSchema menolak field asing dari browser', () => {
+		expect(approvePaymentSchema.safeParse({ verified_amount: 1000 }).success).toBe(true);
+		expect(
+			approvePaymentSchema.safeParse({ verified_amount: 1000, disetujui_oleh: 'admin' }).success
+		).toBe(false);
 	});
 });

@@ -138,7 +138,8 @@ export function OrdersPage() {
 	});
 
 	const csvMutation = useMutation({
-		mutationFn: () => downloadAdminOrdersCsv(),
+		// Kirim rentang hanya bila admin mengisinya; tanpa filter, ekspor memuat semua.
+		mutationFn: () => downloadAdminOrdersCsv({ from: from || undefined, to: to || undefined }),
 		onSuccess: () => toast.success('CSV pesanan lunas diunduh'),
 		onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Gagal mengunduh CSV')
 	});
@@ -266,7 +267,8 @@ export function OrdersPage() {
 				</div>
 				<p className="mt-2 flex items-center gap-1.5 text-xs text-text-muted">
 					<Filter aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-					CSV berisi seluruh pesanan lunas. Laporan PDF memakai rentang tanggal terpilih.
+					CSV &amp; laporan PDF mengikuti rentang tanggal terpilih; tanpa tanggal, CSV memuat semua
+					pesanan lunas.
 				</p>
 			</Card>
 

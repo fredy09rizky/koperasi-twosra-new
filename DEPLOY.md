@@ -70,10 +70,18 @@ pnpm exec wrangler r2 bucket lifecycle list koperasi-media
 
 ```bash
 pnpm exec wrangler d1 execute koperasi_db --remote --file=migrations/0001_init.sql
+pnpm exec wrangler d1 execute koperasi_db --remote --file=migrations/0003_audit_hardening.sql
 ```
 
 Skema ini bersifat bootstrap (drop + create). **Jangan** jalankan ulang di production yang sudah
 berisi data — untuk perubahan berikutnya buat migration baru.
+
+`0003_audit_hardening.sql` menambah index `idx_orders_status_paid (status, paid_at)` dan kolom
+`app_settings.open_time`/`close_time` (jam operasional, default `07:00`/`15:30`). `ALTER TABLE
+... ADD COLUMN` tidak idempoten di D1: jalankan **sekali** per database. Untuk database lama yang
+sudah punya kolom tersebut, lewati file ini (statement akan gagal dan aman untuk tidak diulang).
+
+Di lokal cukup `pnpm db:migrate:local` (menjalankan `0001` lalu `0003`).
 
 ### 3.3 Set secret
 
@@ -94,7 +102,9 @@ pnpm exec wrangler secret put TELEGRAM_TOPIC_ADMIN     # mis. 5
 pnpm exec wrangler secret put IMAGE_ALLOWED_DOMAINS
 ```
 
-Catatan: `vars` di `wrangler.jsonc` (mis. `APP_NAME`) bukan secret dan bisa diedit langsung.
+Catatan: `wrangler.jsonc` tidak memuat `vars`; `ENVIRONMENT` sengaja hanya lewat `.dev.vars`
+(lokal) dan secret (production) agar tidak ter-deploy sebagai `development`. Nama merek adalah
+konstanta di `packages/shared`, bukan env var.
 Environment divalidasi di **setiap** request `/api/*`; bila `JWT_SECRET`/`ENVIRONMENT` salah,
 semua endpoint mengembalikan 500 generik (detail ada di log).
 

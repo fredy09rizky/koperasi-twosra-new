@@ -8,21 +8,21 @@
 
 ## 1. Prinsip Umum
 
-| Aspek             | Aturan                                                                                                                                                                                                                                                                                              |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base path         | Semua endpoint di bawah `/api`. Selain itu dilayani sebagai aset statis/SPA.                                                                                                                                                                                                                        |
-| Format            | JSON UTF-8. Pengecualian: unggah file memakai `multipart/form-data`.                                                                                                                                                                                                                                |
-| Envelope sukses   | `{ "success": true, "data": <payload> }`                                                                                                                                                                                                                                                            |
-| Envelope gagal    | `{ "success": false, "code": "<ApiErrorCode>", "message": "...", "fieldErrors?": {...} }`                                                                                                                                                                                                           |
-| Status HTTP       | 200/201 sukses, 400 validasi, 401 belum login, 403 terlarang/toko tutup, 404 tidak ditemukan, 409 konflik status, 413 file terlalu besar, 415 tipe media tidak didukung, 422 validasi field, 429 rate limit, 500 internal, 502 gagal mengambil sumber eksternal, 503 dependensi belum dikonfigurasi |
-| Waktu             | Semua timestamp dikirim ISO-8601 UTC (`2026-12-12T02:17:34.000Z`). Frontend mengubah ke WIB.                                                                                                                                                                                                        |
-| Uang              | Integer rupiah penuh. Tidak ada desimal, tidak ada fee gateway.                                                                                                                                                                                                                                     |
-| Idempotensi       | Aksi admin (`approve`/`reject`/`pickup`) memakai CAS `WHERE status = ...`; aksi ganda → `409`.                                                                                                                                                                                                      |
-| Autentikasi admin | Cookie `twosra_admin` (HttpOnly, Secure, SameSite=Strict) berisi JWT 1 jam.                                                                                                                                                                                                                         |
-| CSRF              | Semua `POST`/`PUT`/`PATCH`/`DELETE` wajib lolos cek `Origin`/`Referer` yang sama dengan origin request. **Tidak ada bypass header/secret**: satu-satunya pemanggil mutating adalah browser UI (cron tidak memanggil HTTP).                                                                          |
-| Rate limit        | D1 fixed-window. Lihat tabel per endpoint di §8. Respons `429` menyertakan header `Retry-After` (detik) dan `retry_after_seconds` di body.                                                                                                                                                          |
-| Cache             | Respons JSON `/api/*` memakai `Cache-Control: no-store`. Pengecualian: `/api/files/*` (`public, immutable`) dan `/api/image-optimize` (`public, max-age=86400, stale-while-revalidate=604800`) mengatur cache sendiri.                                                                              |
-| Validasi ketat    | `POST /api/orders` memakai skema `strict`: field asing (mis. `total` kiriman browser) ditolak `422 VALIDATION_ERROR`, bukan diabaikan.                                                                                                                                                              |
+| Aspek             | Aturan                                                                                                                                                                                                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base path         | Semua endpoint di bawah `/api`. Selain itu dilayani sebagai aset statis/SPA.                                                                                                                                                                                                                                   |
+| Format            | JSON UTF-8. Pengecualian: unggah file memakai `multipart/form-data`.                                                                                                                                                                                                                                           |
+| Envelope sukses   | `{ "success": true, "data": <payload> }`                                                                                                                                                                                                                                                                       |
+| Envelope gagal    | `{ "success": false, "code": "<ApiErrorCode>", "message": "...", "fieldErrors?": {...} }`                                                                                                                                                                                                                      |
+| Status HTTP       | 200/201 sukses, 400 validasi, 401 belum login, 403 terlarang/toko tutup, 404 tidak ditemukan, 409 konflik status, 413 file terlalu besar, 415 tipe media tidak didukung, 422 validasi field, 429 rate limit, 500 internal, 502 gagal mengambil sumber eksternal, 503 dependensi belum dikonfigurasi            |
+| Waktu             | Semua timestamp dikirim ISO-8601 UTC (`2026-12-12T02:17:34.000Z`). Frontend mengubah ke WIB.                                                                                                                                                                                                                   |
+| Uang              | Integer rupiah penuh. Tidak ada desimal, tidak ada fee gateway.                                                                                                                                                                                                                                                |
+| Idempotensi       | Aksi admin (`approve`/`reject`/`pickup`) memakai CAS `WHERE status = ...`; aksi ganda → `409`.                                                                                                                                                                                                                 |
+| Autentikasi admin | Cookie `twosra_admin` (HttpOnly, Secure, SameSite=Strict) berisi JWT 1 jam.                                                                                                                                                                                                                                    |
+| CSRF              | Semua `POST`/`PUT`/`PATCH`/`DELETE` wajib lolos cek `Origin`/`Referer` yang sama dengan origin request. **Tidak ada bypass header/secret**: satu-satunya pemanggil mutating adalah browser UI (cron tidak memanggil HTTP).                                                                                     |
+| Rate limit        | D1 fixed-window. Lihat tabel per endpoint di §8. Respons `429` menyertakan header `Retry-After` (detik) dan `retry_after_seconds` di body.                                                                                                                                                                     |
+| Cache             | Respons JSON `/api/*` memakai `Cache-Control: no-store`. Pengecualian: `/api/products` (`public, max-age=15, stale-while-revalidate=30`, bukan data pesanan), `/api/files/*` (`public, immutable`), dan `/api/image-optimize` (`public, max-age=86400, stale-while-revalidate=604800`) mengatur cache sendiri. |
+| Validasi ketat    | `POST /api/orders` memakai skema `strict` termasuk objek bersarang `customer`; field asing (mis. `total` kiriman browser) ditolak `422 VALIDATION_ERROR`, bukan diabaikan. `approvePaymentSchema` juga strict.                                                                                                 |
 
 ## 2. Model Status Pesanan
 
@@ -60,6 +60,9 @@ Cek kesehatan + timestamp server.
 
 Katalog publik. Stok yang dikirim adalah **stok tersedia** (stok fisik − reservasi aktif), bukan stok mentah.
 
+Cache: `Cache-Control: public, max-age=15, stale-while-revalidate=30` (katalog bukan data pesanan,
+sehingga boleh di-cache singkat; harga & stok tetap dihitung ulang server saat checkout).
+
 ```json
 {
   "success": true,
@@ -94,10 +97,15 @@ Status toko + info QRIS publik (tanpa membocorkan string QRIS merchant).
     "note": null,
     "qris_merchant_name": "KOPERASI TWOSRA",
     "qris_image_url": "/api/files/qris/xyz.png",
-    "admin_wa_number": "081234567890"
+    "admin_wa_number": "081234567890",
+    "open_time": "07:00",
+    "close_time": "15:30"
   }
 }
 ```
+
+`open_time`/`close_time` hanya untuk teks tampilan (WIB). Keduanya **bukan** pembatas checkout dan
+tidak memengaruhi slot pengambilan.
 
 ### `POST /api/orders` — buat pesanan + QRIS dinamis
 
@@ -364,6 +372,9 @@ Hanya dari `DIBAYAR` + `pickup_status='BELUM_DIAMBIL'` → `SUDAH_DIAMBIL` + `pi
 CSV (`text/csv`, `Content-Disposition: attachment`) berisi pesanan `DIBAYAR` saja, kolom:
 `order_id,created_at,paid_at,customer_name,customer_class,wa_number,pickup_date,pickup_slot,items,subtotal,unique_code,total_amount,pickup_status`.
 
+Query opsional `from`/`to` (format `YYYY-MM-DD`, WIB) mempersempit ekspor berdasarkan `paid_at`.
+Tanpa keduanya, seluruh pesanan lunas diekspor. Tanggal mustahil (`2026-13-01`) ditolak `422`.
+
 Item pesanan diambil per potongan 90 id (batas parameter D1), jadi ekspor tetap utuh untuk ratusan pesanan lunas.
 
 Pengamanan CSV: nilai sel yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi awalan apostrof
@@ -386,13 +397,16 @@ Guard: tolak perubahan `code`/`name`/`category`/`price` dan penghapusan bila ada
 
 ### `GET /api/admin/settings`
 
-`AdminSettingsDto` (termasuk `qris_payload` penuh).
+`AdminSettingsDto` (termasuk `qris_payload` penuh, serta `open_time`/`close_time` jam operasional).
 
 ### `PUT /api/admin/settings`
 
 Body `settingsUpdateSchema`. `store_open` wajib; field lain (`qris_payload`, `qris_merchant_name`, `admin_wa_number`, `store_note`) **opsional** — field yang tidak dikirim tidak diubah, jadi `{ "store_open": false }` valid untuk menutup toko tanpa menyentuh QRIS. Bila `qris_payload` dikirim/berubah, validasi dulu dengan modul QRIS (harus statis & CRC valid) → `422 QRIS_INVALID`.
 
-Form pengaturan hanya mengirim `qris_payload` bila kolomnya tidak kosong, agar menutup toko tidak menghapus QRIS yang sudah tersimpan.
+`open_time`/`close_time` (opsional, `HH:MM` 24 jam, `null` untuk mengosongkan) hanya mengubah teks
+jam operasional di halaman siswa; tidak membatasi checkout.
+
+Form pengaturan hanya mengirim `qris_payload` bila kolomnya tidak kosong, agar menutup toko tidak menghapus QRIS yang sudah tersimpan. Tombol "Simpan status toko" dan "Simpan QRIS" menyimpan bagiannya masing-masing.
 
 ### `POST /api/admin/settings/qris-image`
 

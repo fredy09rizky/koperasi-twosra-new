@@ -227,11 +227,32 @@ export async function countAdminOrders(
 	return Number(row?.total ?? 0);
 }
 
-/** Semua pesanan DIBAYAR untuk ekspor CSV (terbaru lebih dulu). */
-export async function listPaidOrdersForExport(db: D1Database): Promise<OrderRow[]> {
-	const result = await db
-		.prepare(`SELECT * FROM orders WHERE status = 'DIBAYAR' ORDER BY paid_at DESC, id DESC`)
-		.all<OrderRow>();
+/**
+ * Pesanan DIBAYAR untuk ekspor CSV (terbaru lebih dulu).
+ * `paid_at` adalah timestamp SQL UTC; batas rentang dihitung pemanggil dalam UTC juga.
+ */
+export type PaidExportRange = { fromSql?: string; toSql?: string };
+
+export async function listPaidOrdersForExport(
+	db: D1Database,
+	range: PaidExportRange = {}
+): Promise<OrderRow[]> {
+	const conditions = ["status = 'DIBAYAR'"];
+	const binds: unknown[] = [];
+	if (range.fromSql) {
+		conditions.push('paid_at >= ?');
+		binds.push(range.fromSql);
+	}
+	if (range.toSql) {
+		conditions.push('paid_at < ?');
+		binds.push(range.toSql);
+	}
+
+	const statement = db.prepare(
+		`SELECT * FROM orders WHERE ${conditions.join(' AND ')} ORDER BY paid_at DESC, id DESC`
+	);
+	const result =
+		binds.length > 0 ? await statement.bind(...binds).all<OrderRow>() : await statement.all<OrderRow>();
 	return result.results;
 }
 

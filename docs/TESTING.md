@@ -56,7 +56,7 @@ tidak tersimpan di shell history.
 
 ## 2. Cakupan Test Otomatis
 
-Saat ini ada **125 test**: 109 di `apps/api` dan 16 di `packages/qris`. `apps/web` belum punya unit
+Saat ini ada **133 test**: 117 di `apps/api` dan 16 di `packages/qris`. `apps/web` belum punya unit
 test (skrip `test`-nya memakai `--passWithNoTests`). Test berjalan sebagai Vitest murni
 (`vitest run`) tanpa miniflare/workerd; beberapa route diuji lewat `app.fetch` dengan D1 palsu.
 
@@ -71,22 +71,22 @@ test (skrip `test`-nya memakai `--passWithNoTests`). Test berjalan sebagai Vites
 | File                           | Yang diuji                                                                                                                                                                                      |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `crypto.test.ts`               | hash & verifikasi PBKDF2, SHA-256, token acak, `randomInt`, masking rahasia                                                                                                                     |
-| `format.test.ts`               | Rupiah, tanggal WIB, aritmetika tanggal, normalisasi/validasi/masking nomor WA dan nama                                                                                                         |
+| `format.test.ts`               | Rupiah, Rupiah ringkas, tanggal WIB, aritmetika tanggal, jam operasional (`07:00` → `07.00`), normalisasi/validasi/masking nomor WA dan nama                                                    |
 | `unique-amount.test.ts`        | alokasi kode unik (anti-tabrakan), deteksi bentrok index `total_amount`                                                                                                                         |
 | `pricing.test.ts`              | subtotal dari harga DB dan total minimum                                                                                                                                                        |
 | `magic-bytes.test.ts`          | deteksi JPG/PNG/WebP dan kecocokan MIME yang diklaim                                                                                                                                            |
 | `csv.test.ts`                  | BOM, delimiter `;`, escaping RFC-4180, nomor WA sebagai formula teks, nama file                                                                                                                 |
 | `time.test.ts` / `ids.test.ts` | timestamp SQLite→ISO, batas hari WIB, pola ID pesanan, token acak                                                                                                                               |
 | `stats.test.ts`                | rentang statistik WIB dan pelengkapan seri tanggal                                                                                                                                              |
-| `settings-update.test.ts`      | `settingsUpdateSchema` (QRIS opsional) dan patch pengaturan yang hanya menulis kolom terkirim                                                                                                   |
+| `settings-update.test.ts`      | `settingsUpdateSchema` (QRIS & jam operasional opsional) dan patch pengaturan yang hanya menulis kolom terkirim                                                                                 |
 | `settings-security.test.ts`    | validasi env, sanitasi token di path log, validasi QRIS statis/dinamis                                                                                                                          |
-| `security.test.ts`             | kebijakan image-optimizer (SSRF/allowlist), sanitasi kunci file, validasi tanggal kalender, placeholder `JWT_SECRET` di production, bentuk token pesanan                                        |
+| `security.test.ts`             | kebijakan image-optimizer (SSRF/allowlist), sanitasi kunci file, validasi tanggal kalender, placeholder `JWT_SECRET` di production, bentuk token pesanan, skema bersarang strict                |
 | `maintenance.test.ts`          | rate limit D1 (keputusan) dan laporan cron cleanup                                                                                                                                              |
 | `order-dto.test.ts`            | `can_upload_proof`/`can_cancel`, riwayat status, `proof_url` admin                                                                                                                              |
 | `order-payment.test.ts`        | route `GET /api/orders/:token` + instruksi QRIS (dengan D1 palsu)                                                                                                                               |
 | `http.test.ts`                 | wiring Hono: health, CSRF 403, 401 admin, 404, env invalid + header keamanan                                                                                                                    |
 | `app-routes.test.ts`           | peta 35 rute kontrak terdaftar                                                                                                                                                                  |
-| `orders-query.test.ts`         | pemecahan query `IN` per 90 id (ekspor CSV > 100 pesanan), `getUsedActiveTotals` memasukkan `DITOLAK`, dan escape wildcard `LIKE` pada pencarian admin                                          |
+| `orders-query.test.ts`         | pemecahan query `IN` per 90 id (ekspor CSV > 100 pesanan), `getUsedActiveTotals` memasukkan `DITOLAK`, escape wildcard `LIKE`, dan filter rentang ekspor CSV                                    |
 | `admin-orders.test.ts`         | kontrak urutan batch approve (review → CAS → potong stok → konsumsi reservasi), aksi ganda `409`, alert saat potong stok gagal, reject tanpa melepas reservasi, pickup CAS, guard SQL reservasi |
 | `image-optimizer.test.ts`      | `/api/image-optimize`: magic bytes isi gambar, penolakan SVG, redirect manual, allowlist domain                                                                                                 |
 
@@ -173,10 +173,17 @@ Persiapan: `pnpm dev`, database lokal sudah di-migrate & di-seed, QRIS sudah dii
 - [ ] cookie admin yang `sid`-nya sudah diganti → 401 `SESSION_REPLACED`
 - [ ] unggah bukti 6× pada pesanan yang sama → ditolak
 - [ ] dua pesanan `MENUNGGU_*` dengan total sama tidak bisa aktif bersamaan (index unik); `DITOLAK` dijaga query aplikasi
+- [ ] filter tanggal mustahil (`2026-13-01`, `2026-02-30`) di daftar pesanan → `422`, bukan `500`
+- [ ] pencarian admin dengan `%` atau `_` tidak mencocokkan seluruh tabel
+- [ ] token pesanan berbentuk sampah (mis. `<script>`) → `404` tanpa menulis baris rate limit baru
+- [ ] ekspor CSV dengan `from`/`to` memuat hanya pesanan lunas pada rentang itu; tanpa filter memuat semua
+- [ ] `GET /api/products` mengembalikan `Cache-Control: public, max-age=15`
 - [ ] header keamanan ada di respons API: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`
 - [ ] header keamanan dokumen HTML (`_headers`) memuat CSP `default-src 'self'` dan `X-Frame-Options: DENY`
 - [ ] buka halaman publik tanpa sesi → tidak memicu `GET /api/admin/session` (kueri sesi hanya aktif di `/admin`)
 - [ ] `grep -ri "pakasir\|gateway_" apps packages scripts migrations` → kosong
+- [ ] jam operasional yang diubah di Pengaturan tampil di footer & hero katalog; teks kosong menyembunyikan barisnya
+- [ ] tombol "Simpan status toko" tetap berhasil walau string QRIS di kartu sebelah belum valid
 
 ## 7. Matriks Regresi (fitur v1 → v2)
 
@@ -196,7 +203,7 @@ Persiapan: `pnpm dev`, database lokal sudah di-migrate & di-seed, QRIS sudah dii
 | CRUD produk + upload       | dipertahankan | + guard reservasi                          |
 | statistik & grafik         | dipertahankan | hanya `DIBAYAR`, tanpa fee                 |
 | ekspor CSV/PDF             | dipertahankan | CSV ramah Excel                            |
-| pengaturan buka/tutup      | dipertahankan | + string QRIS & foto QRIS                  |
+| pengaturan buka/tutup      | dipertahankan | + string QRIS, foto QRIS, jam operasional  |
 | notifikasi Telegram        | dipertahankan | topik sama, event disesuaikan              |
 | optimasi gambar eksternal  | dipertahankan | allowlist domain                           |
 | efek suara                 | dipertahankan | dengan toggle mute                         |

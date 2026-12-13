@@ -130,7 +130,7 @@ export function CartSheet() {
 														onClick={() => decrement(line.code)}
 														aria-label={`Kurangi jumlah ${line.name}`}
 														disabled={line.quantity <= 1}
-														className="grid h-8 w-8 place-items-center rounded-l-control text-text-muted transition-colors hover:bg-surface-muted disabled:opacity-40"
+														className="grid h-11 w-11 place-items-center rounded-l-control text-text-muted transition-colors hover:bg-surface-muted disabled:opacity-40 sm:h-8 sm:w-8"
 													>
 														<Minus
 															aria-hidden="true"
@@ -146,7 +146,7 @@ export function CartSheet() {
 														onClick={() => increment(line.code)}
 														aria-label={`Tambah jumlah ${line.name}`}
 														disabled={line.quantity >= maxQty}
-														className="grid h-8 w-8 place-items-center rounded-r-control text-text-muted transition-colors hover:bg-surface-muted disabled:opacity-40"
+														className="grid h-11 w-11 place-items-center rounded-r-control text-text-muted transition-colors hover:bg-surface-muted disabled:opacity-40 sm:h-8 sm:w-8"
 													>
 														<Plus
 															aria-hidden="true"

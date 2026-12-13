@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import {
 	LIMITS,
+	addDaysIsoDate,
 	approvePaymentSchema,
+	exportOrdersQuerySchema,
 	orderListQuerySchema,
 	rejectPaymentSchema,
 	toFieldErrors
@@ -15,12 +17,29 @@ import { getOrderDetail, listOrders } from '../services/admin-order-list';
 import { buildCsvFileName, buildOrdersCsv, type CsvOrderRow } from '../services/csv';
 import { getProofObjectForAdmin } from '../services/proof';
 import { respondFailure } from './helpers';
+import { wibDayStartSql, wibRangeSql } from '../lib/time';
 
 const adminOrderRoutes = new Hono<AppEnv>();
 
 // Wajib didaftarkan sebelum `/:id` agar tidak tertangkap sebagai ID pesanan.
 adminOrderRoutes.get('/export.csv', async (c) => {
-	const orders = await listPaidOrdersForExport(c.env.DB);
+	// Filter tanggal opsional (WIB). Tanpa filter: seluruh pesanan lunas (perilaku lama).
+	const parsed = exportOrdersQuerySchema.safeParse(c.req.query());
+	if (!parsed.success) {
+		return fail(c, 422, 'VALIDATION_ERROR', 'Rentang ekspor tidak valid.', toFieldErrors(parsed.error));
+	}
+	const { from, to } = parsed.data;
+	let range: { fromSql?: string; toSql?: string } = {};
+	if (from && to) {
+		const bounds = wibRangeSql(from, to);
+		range = { fromSql: bounds.start, toSql: bounds.end };
+	} else {
+		// Hanya salah satu ujung diisi: tetap boleh, batas dihitung per ujung.
+		if (from) range.fromSql = wibDayStartSql(from);
+		if (to) range.toSql = wibDayStartSql(addDaysIsoDate(to, 1));
+	}
+
+	const orders = await listPaidOrdersForExport(c.env.DB, range);
 	const itemsByOrder = await getItemsForOrders(
 		c.env.DB,
 		orders.map((order) => order.id)

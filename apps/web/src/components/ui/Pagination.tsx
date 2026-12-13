@@ -34,7 +34,7 @@ export function Pagination({
 					type="button"
 					onClick={() => onPageChange(page - 1)}
 					disabled={page <= 1}
-					className="inline-flex h-9 items-center gap-1 rounded-control border border-border-strong px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40"
+					className="inline-flex h-11 items-center gap-1 rounded-control border border-border-strong px-3 text-xs font-medium text-text transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:px-2.5"
 				>
 					<ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
 					<span className="hidden sm:inline">Sebelumnya</span>
@@ -46,7 +46,7 @@ export function Pagination({
 					type="button"
 					onClick={() => onPageChange(page + 1)}
 					disabled={page >= safeTotalPages}
-					className="inline-flex h-9 items-center gap-1 rounded-control border border-border-strong px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40"
+					className="inline-flex h-11 items-center gap-1 rounded-control border border-border-strong px-3 text-xs font-medium text-text transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:px-2.5"
 				>
 					<span className="hidden sm:inline">Berikutnya</span>
 					<ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />

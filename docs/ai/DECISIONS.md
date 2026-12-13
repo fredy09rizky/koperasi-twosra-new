@@ -322,6 +322,85 @@ potong stok yang senyap.
     validasi nama domain gambar tidak menolak saat policy belum termuat.
 
 **Konsekuensi.** Tidak ada perubahan kontrak status pesanan, stok, atau rate limit. Biaya: beberapa
-test baru untuk mengunci perilaku (109 test `apps/api`), dan catatan risiko yang masih terbuka
-(index `(status, paid_at)`, ekspor CSV tanpa batas, koreksi stok manual) tercatat di
+test baru untuk mengunci perilaku (lihat hitungan test di `docs/TESTING.md`), dan catatan risiko
+yang masih terbuka (ekspor CSV tanpa batas, koreksi stok manual) tercatat di
 `docs/ai/CURRENT_STATE.md` §4.
+
+---
+
+## D-022 — Migration `0003`: index statistik + jam operasional sebagai setting
+
+**Konteks.** Query statistik/ekspor memfilter `status='DIBAYAR'` sekaligus rentang `paid_at` dan
+mengurutkan `paid_at DESC` tanpa index yang cocok, sehingga SQLite memindai semua baris lunas.
+Sementara itu copy "jam operasional" di UI hardcoded dan bertentangan dengan slot pengambilan
+`15:00–15:30`.
+
+**Keputusan.** Buat `migrations/0003_audit_hardening.sql` berisi
+`CREATE INDEX idx_orders_status_paid ON orders(status, paid_at)` dan dua kolom baru di
+`app_settings`: `open_time`/`close_time` (default `07:00`/`15:30`). Jam operasional hanya dipakai
+untuk teks tampilan; **bukan** pembatas checkout (penutupan pesanan tetap `store_open`, slot tetap
+dari `PICKUP_SLOTS`).
+
+**Konsekuensi.** `pnpm db:migrate:local`/`db:migrate:remote` sekarang menjalankan `0001` lalu
+`0003`. `ALTER TABLE ... ADD COLUMN` tidak idempoten di D1, jadi migration ini sekali jalan per
+database. Biaya: instalasi baru wajib menjalankan kedua file (didokumentasikan di `DEPLOY.md`).
+
+---
+
+## D-023 — `APP_NAME` jadi konstanta, bukan env var
+
+**Konteks.** `APP_NAME` dideklarasikan sebagai env var dan dikirim sebagai `app_name` pada
+`GET /api/store`, tetapi frontend tidak pernah membacanya (merek hardcoded di layout dan
+`index.html`). Env var yang tampak berfungsi padahal tidak menyesatkan operator.
+
+**Keputusan.** Hapus `APP_NAME` dari `Bindings`, `.dev.vars.example`, dan `wrangler.jsonc`.
+`app_name` pada `GET /api/store` diisi konstanta `APP_NAME` dari `packages/shared/src/domain.ts`.
+
+**Konsekuensi.** Tidak ada env var yang tidak berpengaruh; kontrak `GET /api/store` tetap sama.
+Rebranding berarti mengubah konstanta + copy UI, bukan sekadar secret.
+
+---
+
+## D-024 — Cache publik singkat untuk katalog `/api/products`
+
+**Konteks.** Semua respons JSON `/api/*` memakai `no-store`, termasuk katalog yang bukan data
+pesanan. Setiap refresh katalog di NAT sekolah berarti satu query produk + subquery reservasi per
+baris.
+
+**Keputusan.** Khusus `GET /api/products`, pasang
+`Cache-Control: public, max-age=15, stale-while-revalidate=30`. Endpoint berisi data pesanan tetap
+`no-store` (aturan tidak berubah).
+
+**Konsekuensi.** Beban D1 katalog turun dan halaman terasa lebih cepat; `available_stock` bisa
+terbaca basi maksimal ±15 detik. Server tetap menghitung ulang harga/stok saat checkout, jadi
+tidak ada risiko oversell dari cache.
+
+---
+
+## D-025 — Skema bersarang strict + filter rentang ekspor CSV
+
+**Konteks.** Root `createOrderSchema` sudah strict, tetapi objek bersarang (`customer`) dan
+`approvePaymentSchema` masih mengabaikan field asing. Ekspor CSV juga selalu memuat seluruh
+pesanan lunas tanpa cara mempersempit.
+
+**Keputusan.** `customerInputSchema` dan `approvePaymentSchema` memakai `.strict()`; field asing
+di dalamnya ditolak `422`. `GET /api/admin/orders/export.csv` menerima `from`/`to` opsional
+(WIB), dan UI mengirimnya hanya bila admin mengisi filter tanggal (tanpa filter = perilaku lama,
+semua pesanan lunas).
+
+**Konsekuensi.** Kontrak validasi seragam dan ekspor bisa dipersempit sesuai laporan. Biaya:
+klien yang mengirim field tambahan di dalam `customer`/approve menerima `422`; perlu
+disosialisasikan bila ada integrator lain.
+
+---
+
+## D-026 — Target sentuh 44px di ponsel
+
+**Konteks.** `DESIGN.md` menetapkan target sentuh ≥44×44px, sedangkan `Button`/`IconButton`/
+`Tabs`/`Pagination`/stepper berukuran 32–40px — kontrol utama siswa di HP.
+
+**Keputusan.** Kontrol tersebut memakai 44px di viewport kecil dan tetap rapat (36–40px) di
+`sm`/desktop lewat kelas responsif. Density desktop tidak berubah.
+
+**Konsekuensi.** Lebih kecil kemungkinan salah tekan di HP sekolah. Biaya: header/baris sedikit
+lebih tinggi di ponsel; perlu dicek ulang bila ada komponen baru.

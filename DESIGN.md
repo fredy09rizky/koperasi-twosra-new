@@ -137,8 +137,8 @@ Feedback: satu sistem **toast + modal + inline error**. Tidak ada dialog native.
 - Semua input punya `<label>`; ikon-tombol punya `aria-label`.
 - `:focus-visible` ring memakai `--ring`, minimal 3px.
 - Status dinamis diumumkan lewat `aria-live="polite"`.
-- Target sentuh ≥ 44×44px di ponsel. **Status saat ini:** `IconButton` 32/40px, `Button` 36px,
-  `Tabs`/`Pagination` 36px — menaikkan ke 44px mengubah density dan menunggu keputusan desain.
+- Target sentuh ≥ 44×44px di ponsel: `Button`, `IconButton`, `Tabs`, `Pagination`, dan stepper
+  keranjang memakai 44px di viewport kecil dan tetap rapat (36–40px) di `sm`/desktop.
 - Modal: fokus masuk ke elemen pertama, `Esc` menutup, fokus kembali ke pemicu.
 - Tidak ada informasi yang disampaikan hanya lewat warna.
 - Hormati `prefers-reduced-motion` (`--duration: 0ms`).
@@ -147,6 +147,8 @@ Feedback: satu sistem **toast + modal + inline error**. Tidak ada dialog native.
 ## 6. Performa
 
 - Rute admin di-lazy-load; bundel dipisah per area.
+- Katalog `/api/products` boleh di-cache publik singkat (15 detik); endpoint berisi data pesanan
+  tetap `no-store`.
 - Gambar `loading="lazy"` + dimensi eksplisit untuk mencegah layout shift.
 - Font `woff2` variabel di-bundle lewat `@fontsource-variable` dengan `font-display: swap`;
   tidak ada request font eksternal. (Preload `<link>` belum dipasang.)

@@ -75,7 +75,7 @@ export function Tabs({
 						aria-controls={isFilter ? undefined : `panel-${item.id}`}
 						onClick={() => onChange(item.id)}
 						className={cn(
-							'inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors duration-150',
+							'inline-flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors duration-150 sm:h-9',
 							selected
 								? 'border-ink bg-ink text-on-ink'
 								: 'border-border-strong bg-transparent text-text hover:bg-surface-muted'

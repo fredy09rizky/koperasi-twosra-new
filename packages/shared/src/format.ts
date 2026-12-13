@@ -146,6 +146,29 @@ export function maskName(name: string): string {
 		.join(' ')}`;
 }
 
+/** Jam 24 jam `HH:MM` menjadi gaya Indonesia: "07:00" -> "07.00". */
+export function formatClockTime(value: string | null | undefined): string | null {
+	const [hour = '', minute = ''] = String(value ?? '')
+		.trim()
+		.split(':');
+	if (!hour || !minute) return null;
+	return `${hour}.${minute}`;
+}
+
+/**
+ * Rentang jam operasional untuk teks tampilan: "07.00–15.30 WIB".
+ * `null` bila salah satu jam belum diatur, agar UI bisa menyembunyikan barisnya.
+ */
+export function formatOperatingHours(
+	open: string | null | undefined,
+	close: string | null | undefined
+): string | null {
+	const start = formatClockTime(open);
+	const end = formatClockTime(close);
+	if (!start || !end) return null;
+	return `${start}–${end} WIB`;
+}
+
 /** Ubah string apa pun menjadi ID pesanan yang aman. */
 export function sanitizeOrderId(value: string): string {
 	return String(value ?? '')

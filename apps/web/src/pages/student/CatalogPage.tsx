@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Clock, Package, Search, ShoppingBasket } from 'lucide-react';
-import { DEFAULT_CATEGORIES } from '@koperasi/shared';
+import { DEFAULT_CATEGORIES, formatOperatingHours } from '@koperasi/shared';
 import type { ProductDto } from '@koperasi/shared';
 import { api } from '../../lib/api';
 import { useCart } from '../../lib/cart';
@@ -108,6 +108,7 @@ export function CatalogPage() {
 	};
 
 	const hasFilter = search.trim().length > 0 || category !== 'all';
+	const operatingHours = formatOperatingHours(store?.open_time, store?.close_time);
 
 	return (
 		<div className="container-page">
@@ -129,10 +130,12 @@ export function CatalogPage() {
 							Lihat produk
 							<ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
 						</a>
-						<span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
-							<Clock aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-							Senin–Jumat, 07.00–14.00 WIB
-						</span>
+						{operatingHours ? (
+							<span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
+								<Clock aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+								Senin–Jumat, {operatingHours}
+							</span>
+						) : null}
 					</div>
 				</div>
 				<img

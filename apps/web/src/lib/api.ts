@@ -275,11 +275,13 @@ export const urls = {
  * Unduh CSV pesanan lunas lewat `fetch` ber-kredensial, bukan navigasi biasa.
  * Navigasi langsung akan menampilkan JSON mentah bila sesi sudah berakhir dan
  * meninggalkan SPA tanpa notifikasi.
+ * `from`/`to` (opsional, format YYYY-MM-DD WIB) mempersempit isi ekspor.
  */
-export async function downloadAdminOrdersCsv(): Promise<number> {
+export async function downloadAdminOrdersCsv(params: { from?: string; to?: string } = {}): Promise<number> {
+	const query = toQuery({ from: params.from, to: params.to });
 	let response: Response;
 	try {
-		response = await fetch(urls.adminOrdersCsv, {
+		response = await fetch(`${urls.adminOrdersCsv}${query}`, {
 			credentials: 'same-origin',
 			headers: { Accept: 'text/csv' }
 		});

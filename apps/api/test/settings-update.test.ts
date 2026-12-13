@@ -48,6 +48,24 @@ describe('settingsUpdateSchema — QRIS opsional', () => {
 			expect(parsed.data.admin_wa_number).toBeNull();
 		}
 	});
+
+	it('jam operasional opsional: HH:MM valid, selain itu ditolak', () => {
+		const valid = settingsUpdateSchema.safeParse({
+			store_open: true,
+			open_time: '07:00',
+			close_time: '15:30'
+		});
+		expect(valid.success).toBe(true);
+		if (valid.success) {
+			expect(valid.data.open_time).toBe('07:00');
+			expect(valid.data.close_time).toBe('15:30');
+		}
+		expect(settingsUpdateSchema.safeParse({ store_open: true, open_time: '7:00' }).success).toBe(false);
+		expect(settingsUpdateSchema.safeParse({ store_open: true, close_time: '24:00' }).success).toBe(false);
+		// null eksplisit = kosongkan (UI menyembunyikan baris jam operasional).
+		const cleared = settingsUpdateSchema.safeParse({ store_open: true, open_time: null });
+		expect(cleared.success).toBe(true);
+	});
 });
 
 describe('updateSettings hanya menulis kolom yang dikirim', () => {
@@ -87,6 +105,21 @@ describe('updateSettings hanya menulis kolom yang dikirim', () => {
 		]) {
 			expect(sql).toContain(`${column} = ?`);
 		}
+	});
+
+	it('patch jam operasional menulis kolom open_time/close_time', async () => {
+		const { db, captured } = createFakeD1();
+		await updateSettings(
+			db,
+			{ store_open: true, open_time: '08:00', close_time: '16:00' },
+			'admin',
+			'2026-12-13 00:00:00'
+		);
+		const sql = captured[0]?.sql ?? '';
+		expect(sql).toContain('open_time = ?');
+		expect(sql).toContain('close_time = ?');
+		expect(captured[0]?.params).toContain('08:00');
+		expect(captured[0]?.params).toContain('16:00');
 	});
 });
 

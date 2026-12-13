@@ -68,7 +68,8 @@ Kontrol di bawah dipilih untuk ancaman itu, bukan untuk ancaman tingkat enterpri
   unggah bukti 30/10 menit, login 8/15 menit); endpoint baca per **IP + token pesanan**
   (120/10 menit) agar siswa di balik NAT sekolah tidak saling mengunci.
   Respons `429` menyertakan header `Retry-After` + `retry_after_seconds`.
-- Respons JSON `/api/*` diberi `Cache-Control: no-store` (kecuali aset `/api/files/*` dan
+- Respons JSON `/api/*` diberi `Cache-Control: no-store` (kecuali katalog `/api/products`
+  `public, max-age=15` yang bukan data pesanan, serta aset `/api/files/*` dan
   `/api/image-optimize` yang mengatur cache sendiri).
 - Token pesanan/verifikasi dengan bentuk tidak valid ditolak `404` sebelum rate limit, sehingga
   penyerang tidak bisa menulis baris `rate_limit_windows` tanpa batas memakai token sampah

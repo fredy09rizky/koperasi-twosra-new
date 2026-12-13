@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { escapeLikePattern, getItemsForOrders, getUsedActiveTotals, listAdminOrders } from '../src/db/orders';
+import {
+	escapeLikePattern,
+	getItemsForOrders,
+	getUsedActiveTotals,
+	listAdminOrders,
+	listPaidOrdersForExport
+} from '../src/db/orders';
 import { createFakeD1, makeOrderItemRow } from './test-fixtures';
 
 describe('getItemsForOrders — pemecahan query IN', () => {
@@ -56,5 +62,30 @@ describe('pencarian admin — escape wildcard LIKE', () => {
 		const sql = captured[0]?.sql ?? '';
 		expect(sql).toContain("LIKE ? ESCAPE '\\'");
 		expect(captured[0]?.params).toEqual(['%50\\%%', '%50\\%%', '%50\\%%', 20, 0]);
+	});
+});
+
+describe('listPaidOrdersForExport — filter rentang', () => {
+	it('tanpa rentang memuat semua pesanan lunas', async () => {
+		const { db, captured } = createFakeD1();
+		await listPaidOrdersForExport(db);
+
+		const sql = captured[0]?.sql ?? '';
+		expect(sql).toContain("status = 'DIBAYAR'");
+		expect(sql).not.toContain('paid_at >=');
+		expect(captured[0]?.params).toEqual([]);
+	});
+
+	it('dengan rentang membatasi paid_at [start, end)', async () => {
+		const { db, captured } = createFakeD1();
+		await listPaidOrdersForExport(db, {
+			fromSql: '2026-12-01 00:00:00',
+			toSql: '2026-12-02 00:00:00'
+		});
+
+		const sql = captured[0]?.sql ?? '';
+		expect(sql).toContain('paid_at >= ?');
+		expect(sql).toContain('paid_at < ?');
+		expect(captured[0]?.params).toEqual(['2026-12-01 00:00:00', '2026-12-02 00:00:00']);
 	});
 });

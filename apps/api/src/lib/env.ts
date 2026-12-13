@@ -43,10 +43,6 @@ export function environmentOf(env: Pick<Bindings, 'ENVIRONMENT'>): string {
 	return String(env.ENVIRONMENT ?? 'development').trim() || 'development';
 }
 
-export function appNameOf(env: Bindings): string {
-	return String(env.APP_NAME ?? 'Koperasi TWOSRA').trim() || 'Koperasi TWOSRA';
-}
-
 export function resolveJwtSecret(env: Bindings): string {
 	const secret = String(env.JWT_SECRET ?? '').trim();
 	if (secret.length < MIN_JWT_SECRET_LENGTH) {
