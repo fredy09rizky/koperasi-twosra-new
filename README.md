@@ -179,6 +179,7 @@ ditolak dengan `PAYMENT_NOT_CONFIGURED` (disengaja agar tidak ada pembayaran tan
 | ------------------------- | ----- | ---------------------------------------------------------------------------------------------- |
 | `JWT_SECRET`              | ya    | secret JWT sesi admin, minimal 32 karakter; nilai contoh ditolak saat `ENVIRONMENT=production` |
 | `ENVIRONMENT`             | ya    | `development` atau `production` (`test` untuk unit test)                                       |
+| `APP_NAME`                | tidak | nama toko yang dikirim sebagai `app_name` pada `GET /api/store` (UI belum membacanya)          |
 | `TELEGRAM_BOT_TOKEN`      | tidak | token bot notifikasi                                                                           |
 | `TELEGRAM_CHAT_ID`        | tidak | chat/group tujuan notifikasi                                                                   |
 | `TELEGRAM_TOPIC_ORDER`    | tidak | thread topic pesanan                                                                           |
@@ -188,6 +189,10 @@ ditolak dengan `PAYMENT_NOT_CONFIGURED` (disengaja agar tidak ada pembayaran tan
 
 Salin `.dev.vars.example` → `.dev.vars` untuk lokal. Untuk production, gunakan
 `wrangler secret put` — lihat [`DEPLOY.md`](DEPLOY.md).
+
+Catatan `APP_NAME`: nilainya dikirim server sebagai `app_name` pada `GET /api/store`, tetapi
+komponen UI saat ini memakai merek tetap "Koperasi TWOSRA". Mengubah nama tampilan berarti
+menyentuh copy UI; env var ini sengaja dipertahankan agar kontrak API stabil (lihat D-023).
 
 ## API
 

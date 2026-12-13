@@ -29,7 +29,7 @@ publicRoutes.get('/products', async (c) => {
 });
 
 publicRoutes.get('/store', async (c) => {
-	const store = await getStorePublic(c.env.DB);
+	const store = await getStorePublic(c.env.DB, c.env);
 	return ok(c, store);
 });
 

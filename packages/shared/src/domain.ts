@@ -248,13 +248,6 @@ export const UNIQUE_CODE_LABEL = 'Kode unik';
 /** Format ID pesanan: ORD-YYYYMMDD-XXXXXX */
 export const ORDER_ID_PATTERN = /^ORD-\d{8}-[A-Z0-9]{6}$/;
 
-/**
- * Nama merek koperasi.
- * Bukan env var (lihat D-023): `GET /api/store` mengirim nilai ini sebagai `app_name`
- * agar kontrak tetap stabil, dan UI memakai merek yang sama.
- */
-export const APP_NAME = 'Koperasi TWOSRA';
-
 /** Format jam 24 jam `HH:MM` untuk jam operasional yang bisa diatur admin. */
 export const TIME_OF_DAY_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 

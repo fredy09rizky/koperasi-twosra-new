@@ -9,6 +9,7 @@
 
 # development | production
 ENVIRONMENT=development
+APP_NAME=Koperasi TWOSRA
 
 # Secret JWT untuk cookie sesi admin. WAJIB minimal 32 karakter.
 # Buat nilai acak: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"

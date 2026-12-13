@@ -99,8 +99,8 @@ Kode terbaru tetap menjadi sumber kebenaran utama. Dokumen ini hanya ringkasan o
 - index `idx_orders_status_paid (status, paid_at)` dipasang lewat `migrations/0003_audit_hardening.sql`
 - jam operasional (`open_time`/`close_time` di `app_settings`, default `07:00`/`15:30`) hanya untuk
   teks tampilan; **bukan** pembatas checkout dan tidak mengubah `PICKUP_SLOTS`
-- `APP_NAME` bukan lagi env var: `app_name` pada `GET /api/store` adalah konstanta
-  `packages/shared/src/domain.ts` (D-023)
+- `APP_NAME` tetap env var dan hanya memengaruhi `app_name` pada `GET /api/store`; merek di UI
+  masih copy tetap (diputuskan dibiarkan, lihat D-023)
 - kontrol utama (Button/IconButton/Tabs/Pagination/stepper) memakai target sentuh 44px di ponsel,
   tetap rapat di `sm`/desktop (D-026)
 

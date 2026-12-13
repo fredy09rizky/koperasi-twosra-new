@@ -1,5 +1,4 @@
 import {
-	APP_NAME,
 	LIMITS,
 	type AdminSettingsDto,
 	type QrisValidationDto,
@@ -7,6 +6,8 @@ import {
 	type StorePublicDto
 } from '@koperasi/shared';
 import { convertToDynamic, parseQris, renderQrSvg, validateQris } from '@koperasi/qris';
+import type { Bindings } from '../types';
+import { appNameOf } from '../lib/env';
 import { nowSql } from '../lib/time';
 import { insertAuditLogSafe } from '../db/audit';
 import {
@@ -46,10 +47,10 @@ export async function getAdminSettings(db: D1Database): Promise<ServiceResult<Ad
 }
 
 /** Info toko publik: tanpa membocorkan string QRIS merchant. */
-export async function getStorePublic(db: D1Database): Promise<StorePublicDto> {
+export async function getStorePublic(db: D1Database, env: Bindings): Promise<StorePublicDto> {
 	const row = await getSettings(db);
 	return {
-		app_name: APP_NAME,
+		app_name: appNameOf(env),
 		open: Number(row?.store_open ?? 0) === 1,
 		note: row?.store_note ?? null,
 		qris_merchant_name: row?.qris_merchant_name ?? null,

@@ -39,9 +39,12 @@
       // Untuk local dev, R2 disimulasikan otomatis oleh wrangler.
       "preview_bucket_name": "koperasi-media-preview"
     }
-  ]
-  // Tidak ada `vars`: ENVIRONMENT sengaja hanya lewat `.dev.vars` (lokal) dan
-  // `wrangler secret put ENVIRONMENT` (production) agar tidak ikut ter-deploy sebagai
-  // "development". Nama merek (`APP_NAME`) dihapus dan menjadi konstanta di
-  // packages/shared (lihat D-023).
+  ],
+  "vars": {
+    // ENVIRONMENT sengaja TIDAK ditaruh di sini: nilainya berbeda antara lokal (.dev.vars)
+    // dan production (secret), dan menaruhnya di vars berisiko ikut ter-deploy sebagai
+    // "development". Set lewat `.dev.vars` untuk lokal dan `wrangler secret put ENVIRONMENT`
+    // untuk production.
+    "APP_NAME": "Koperasi TWOSRA"
+  }
 }

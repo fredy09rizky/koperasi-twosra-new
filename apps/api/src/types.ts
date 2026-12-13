@@ -7,6 +7,7 @@ export type Bindings = {
 	ASSETS?: Fetcher;
 
 	ENVIRONMENT?: string;
+	APP_NAME?: string;
 	JWT_SECRET?: string;
 
 	TELEGRAM_BOT_TOKEN?: string;

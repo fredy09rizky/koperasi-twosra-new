@@ -347,17 +347,18 @@ database. Biaya: instalasi baru wajib menjalankan kedua file (didokumentasikan d
 
 ---
 
-## D-023 — `APP_NAME` jadi konstanta, bukan env var
+## D-023 — `APP_NAME` dibiarkan sebagai env var (didokumentasikan apa adanya)
 
 **Konteks.** `APP_NAME` dideklarasikan sebagai env var dan dikirim sebagai `app_name` pada
-`GET /api/store`, tetapi frontend tidak pernah membacanya (merek hardcoded di layout dan
-`index.html`). Env var yang tampak berfungsi padahal tidak menyesatkan operator.
+`GET /api/store`, tetapi frontend tidak membacanya (merek hardcoded di layout dan `index.html`).
+Ada dua pilihan: mengimplementasikan rebranding lewat env var, atau menghapus env yang tidak
+berpengaruh.
 
-**Keputusan.** Hapus `APP_NAME` dari `Bindings`, `.dev.vars.example`, dan `wrangler.jsonc`.
-`app_name` pada `GET /api/store` diisi konstanta `APP_NAME` dari `packages/shared/src/domain.ts`.
+**Keputusan.** **Dibiarkan**: `APP_NAME` tetap env var dan tetap menjadi sumber `app_name` pada
+`GET /api/store`; klaim di dokumentasi diselaraskan (README menandai bahwa UI belum membacanya).
 
-**Konsekuensi.** Tidak ada env var yang tidak berpengaruh; kontrak `GET /api/store` tetap sama.
-Rebranding berarti mengubah konstanta + copy UI, bukan sekadar secret.
+**Konsekuensi.** Kontrak API tetap stabil dan tidak ada perubahan env untuk operator. Biaya: env
+`APP_NAME` tidak mengubah tampilan sampai copy UI disentuh; rebranding tetap pekerjaan kode.
 
 ---
 
